@@ -4,7 +4,7 @@ import {recordSchema, type Entry, type Store, euros, total} from './model';
 const packet=z.object({
   format:z.literal(1),source:z.literal('itpro68-ios'),day:z.string().date(),
   people:z.array(recordSchema),visits:z.array(recordSchema),expenses:z.array(recordSchema),
-  changed:z.array(z.string().uuid()), demo:z.literal(false).optional()
+  changed:z.array(z.string().guid()), demo:z.literal(false).optional()
 }).strict();
 
 export function previewMobileImport(json:unknown, local:Store, limitDay?:string){

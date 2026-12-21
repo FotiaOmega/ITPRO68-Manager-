@@ -5,7 +5,7 @@ const text=(max:number)=>z.string().trim().max(max).refine(t=>!/[\u0000-\u0008\u
 const required=(max:number)=>text(max).refine(t=>!!t);
 const rev=z.number().int().min(0).max(2147483646);
 const date=z.string().date();
-const id=z.string().uuid();
+const id=z.string().guid();
 const positive=z.number().int().min(1).max(999999999);
 export function validSiren(value:string){
  if(!/^\d{9}$/.test(value)||/^0{9}$/.test(value))return false;
