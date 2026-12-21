@@ -4,7 +4,7 @@ import {parisStart} from './paris';
 const day = z.string().date();
 const cents = z.number().int().min(0).max(99999999);
 const title = z.string().trim().min(1).max(120);
-const base = z.object({id:z.string().uuid(), rev:z.number().int().min(0).max(2147483646)});
+const base = z.object({id:z.string().guid(), rev:z.number().int().min(0).max(2147483646)});
 export const plans = ['Particulier','Club ITPRO','Professionnel','Pro Essentiel','Pro Sérénité'] as const;
 export const modes = ['Carte','Virement','Espèces','Chèque','Stripe','Autre'] as const;
 export const categories = ['Matériel','Déplacement','Logiciel','Assurance','Communication','Autre'] as const;
@@ -17,7 +17,7 @@ export const personSchema = base.extend({
   street:z.string().trim().max(180), notes:z.string().max(1500)
 }).strict();
 const visitSchema=base.extend({
-  kind:z.literal('visit'),clientId:z.string().uuid(),label:title,service:z.string().max(50),
+  kind:z.literal('visit'),clientId:z.string().guid(),label:title,service:z.string().max(50),
   date:day, time:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), minutes:z.number().int().min(5).max(1440),
   state:z.enum(states),remote:z.boolean(),price:cents,travel:cents,parts:cents,
   work:z.string().trim().max(3000), signature:z.string().max(22000).regex(/^[ML0-9 ,]*$/),
@@ -30,12 +30,12 @@ const optionalDay=z.union([z.literal(''),day]);
 export const deviceTypes=['PC portable','PC fixe','Mac','Téléphone','Tablette','Imprimante','Réseau','Serveur / NAS','Autre'] as const;
 export const custody=['Chez le client','À l’atelier','En attente de pièce','Prêt à rendre'] as const;
 const deviceSchema=base.extend({
-  kind:z.literal('device'),clientId:z.string().uuid(),label:title,
+  kind:z.literal('device'),clientId:z.string().guid(),label:title,
   family:z.enum(deviceTypes),serial:z.string().trim().max(100),status:z.enum(custody),
   warranty:optionalDay,maintenance:optionalDay,notes:z.string().max(2000)
 }).strict();
 const taskSchema=base.extend({
-  kind:z.literal('task'),clientId:z.union([z.literal(''),z.string().uuid()]),label:title,
+  kind:z.literal('task'),clientId:z.union([z.literal(''),z.string().guid()]),label:title,
   date:day,important:z.boolean(),completed:optionalDay,notes:z.string().max(1500)
 }).strict();
 export const recordSchema=z.discriminatedUnion('kind',[personSchema,visitSchema,expenseSchema,deviceSchema,taskSchema]).superRefine((row,ctx)=>{

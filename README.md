@@ -19,6 +19,14 @@ Dans Safari sur iPhone, choisir Partager, puis « Sur l’écran d’accueil ».
 - Un seul règlement intégral par intervention. Les corrections de règlement ne déclenchent aucun remboursement. Les recettes et dépenses suivent leur date de mouvement. Les abonnements sont des prévisions.
 - Dans Réglages, choisir « Sauvegarde chiffrée » pour créer un fichier `.itpro68`. Conserver la phrase secrète séparément et tester le fichier avec « Vérifier ou restaurer ». Le CSV mensuel contient des données privées et doit rester dans un emplacement protégé. Le suivi ne prend en charge ni la facturation légale, ni la comptabilité fiscale, ni les paiements par carte, ni la récupération des réservations publiques.
 
+## Accès du propriétaire
+
+Manager refuse tout compte absent de la variable serveur `ALLOWED_ADMIN_IDS`. Elle contient les identifiants stables des comptes autorisés (en-tête `oai-authenticated-user-id`), séparés par des virgules. Sans cette variable, ou si elle est vide, personne n’entre, même connecté. L’adresse e-mail n’est pas acceptée comme clé.
+
+Pour connaître son identifiant, ouvrir `/api/liaison` une fois connecté. La réponse 403 contient le champ `account` du compte connecté et rien d’autre. Renseigner cette valeur dans les secrets Sites, à côté de `PORTAL_SIGNING_KEY`, puis republier. En local, ajouter `ALLOWED_ADMIN_IDS=local_seedy` dans `.dev.vars`.
+
+Le contrôle est dans `lib/admin.ts`. `/api/records` et `/api/liaison` l’appliquent avant toute lecture, écriture ou signature. La sonde `/api/liaison` s’ouvre dans le navigateur du propriétaire. Elle n’a pas d’appel de serveur à serveur ni de secret partagé. La restriction d’accès de Sites reste nécessaire en complément.
+
 ## Accès des clients
 
 Dans Clients, ouvrir une fiche, vérifier son adresse e-mail et choisir « Activer l’accès ». Confirmer uniquement pour une adresse personnelle vérifiée. Le client va sur https://espace.itpro68.com/connexion et demande un code. Le code est valable 10 minutes dans le navigateur qui l’a demandé.
@@ -43,13 +51,16 @@ Dans Réglages, choisir « Importer depuis l’iPhone » avec le fichier JSON co
 
 ## Tests locaux
 
-Après installation des dépendances, vérifier TypeScript avec `node_modules/.bin/tsc --noEmit`. Exécuter les tests de calculs et de persistance sur SQLite en mémoire.
+Après installation des dépendances, lancer les contrôles. Les tests utilisent SQLite en mémoire et n’écrivent que dans le dossier temporaire du système.
 
 ```sh
-mkdir -p work
-node_modules/.bin/esbuild tests/*.mjs --platform=node --bundle --packages=external --format=esm --outdir=work --out-extension:.js=.mjs --jsx=automatic
-node --test work/check.mjs work/mobile.mjs work/views.mjs work/operations.mjs
+npm run typecheck
+npm test
+npm run build
+npm audit --omit=dev
 ```
+
+La CI GitHub Actions (`.github/workflows/qualite.yml`) exécute ces commandes et une recherche de secrets à chaque pull request.
 
 ## Prerequisites
 

@@ -92,14 +92,21 @@ test('Aucune émission avec confirmation manquante, date, brouillon ou profil p�
 });
 import {makePDF} from '../app/billPdf.ts';
 import {PDFDocument} from 'pdf-lib';
-import {writeFileSync} from 'node:fs';
+import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+// Écriture de contrôle dans un dossier temporaire, retiré même en cas d'échec.
+function writeArtifact(name,data){
+ const dir=mkdtempSync(join(tmpdir(),'itpro68-manager-'));
+ try{writeFileSync(join(dir,name),data)}finally{rmSync(dir,{recursive:true,force:true})}
+}
 test('PDF téléchargeable, lisible et multipage avec montants en euros',async()=>{
  const {bill}=await setup();
  const b=(await bill(issue)).item;
  const bytes=await makePDF(b);
  const pdf=await PDFDocument.load(bytes);
  assert.equal(pdf.getPageCount(),1);assert.equal(pdf.getTitle(),'FACTURE '+b.number);
- writeFileSync('work/check.pdf',bytes);
+ writeArtifact('check.pdf',bytes);
  const long={...b,draft:{...b.draft,lines:Array.from({length:30},()=>({...b.draft.lines[0],label:'Prestation longue '.repeat(8)}))}};
  assert.ok((await PDFDocument.load(await makePDF(long))).getPageCount()>1);
 });
@@ -120,7 +127,7 @@ test('Confidentialité des trois transferts, révisions et annulations sur iPhon
  assert.equal(phoneLinks(Array(21).fill(open)).length,2);
  assert.equal(eventLink(visit),'');
  assert.equal(phoneLinks([visit]).length,0);
- writeFileSync('work/agenda-url.txt',links[0]);
+ writeArtifact('agenda-url.txt',links[0]);
 });
 test('Import iCalendar, plages françaises, indisponibilité, récurrence et filtre privé',()=>{
  const file=['BEGIN:VCALENDAR','VERSION:2.0',

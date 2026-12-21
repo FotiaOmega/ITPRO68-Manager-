@@ -6,7 +6,7 @@ export type Portal={key?:string};
 type Grant={grant_id:string,email_hash:string,version:number,published:number,updated:number,closing:number};
 const command=z.object({
   action:z.enum(['status','enable','refresh','disable']),
-  id:z.string().uuid(),rev:z.number().int().positive()
+  id:z.string().guid(),rev:z.number().int().positive()
 }).strict();
 const utf8=new TextEncoder();
 const error=(message:string,status=409)=>({message,status});
