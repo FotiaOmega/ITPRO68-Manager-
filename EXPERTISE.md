@@ -47,7 +47,6 @@ Commandes exécutées sous Linux avec Node.js 24 et npm. L’installation s’ap
 
 ```sh
 npm ci --ignore-scripts --include=dev --no-fund --no-audit
-mkdir -p work
 node_modules/.bin/tsc --noEmit
 npm run build
 node --import tsx --test tests/mobile.mjs
