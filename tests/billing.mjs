@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs';
 import {newPerson,newVisit,arrange,today,shift,total} from '../app/model.ts';
 import {recordsRequest} from '../lib/records-service.ts';
 import {sums,issueProblem,newDraft,bookCsv,validSiren,currentBills,terms} from '../app/invoicing.ts';
+import * as invoicing from '../app/invoicing.ts';
 import {openBackup,sealBackup} from '../app/backup.ts';
 const day=today(),p={...newPerson(),name:'Client fictif',street:'Exemple',city:'Ville',notes:'Note privée'};
 const visit={...newVisit(day,p.id),state:'fini',price:12000,work:'Information interne'};
@@ -80,6 +81,20 @@ test('Avoir lié, série continue, réémission après nouveau brouillon, archiv
  const snap={book,space,day,rows:arrange(rows)};
  const archive=await openBackup(await sealBackup(snap,pass),pass);
  assert.deepEqual(archive.book,book);
+});
+const cgi='TVA non applicable, art. 293 B du CGI';
+test('Franchise en base : les factures et les avoirs portent la mention de l’article 293 B du CGI',()=>{
+ const issuer={...seller,tax:'franchise',vatId:''},lines=[{...draft.lines[0],rate:0}];
+ const b=invoicing.makeInvoice(issuer,{...draft,lines},day,day,43);
+ assert.equal(terms(b)[0],cgi);
+ assert.equal(terms(invoicing.makeCredit(b,day,44,'Rectification'))[0],cgi);
+ assert.ok(terms({...b,issuer:seller}).every(t=>!t.includes('TVA non applicable')));
+});
+test('Franchise en base : quand la mention change, une facture déjà émise garde la sienne',()=>{
+ const changed=[...invoicing.franchise,{from:'2027-01-01',text:'Mention suivante'}];
+ assert.equal(invoicing.franchiseText('2026-12-31',changed),cgi);
+ assert.equal(invoicing.franchiseText('2027-01-01',changed),'Mention suivante');
+ assert.equal(invoicing.franchise.length,1);
 });
 test('Aucune émission avec confirmation manquante, date, brouillon ou profil périmé',async()=>{
  const {bill,read}=await setup();

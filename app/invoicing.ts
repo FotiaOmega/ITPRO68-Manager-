@@ -112,10 +112,14 @@ export const commandSchema=z.discriminatedUnion('action',[
 ]);
 export type BillingCommand=z.infer<typeof commandSchema>;
 export function legalName(s:Seller){return s.legal+(s.form==='EI'?' EI':' · '+s.companyType+' au capital de '+s.capital)}
+// Mention de la franchise en base, selon la date d'émission : une facture déjà émise garde la sienne.
+// Quand les impôts ou Indy auront confirmé la bascule, ajouter ici la nouvelle mention avec sa date de début.
+export const franchise=[{from:'',text:'TVA non applicable, art. 293 B du CGI'}];
+export const franchiseText=(day:string,list=franchise)=>list.reduce((kept,x)=>x.from<=day?x.text:kept,'');
 export function terms(b:Bill){
  const s=b.issuer,d=b.draft;
  return [
- s.tax==='franchise'?'TVA non applicable, article L. 223-3 du CIBS.':s.debits?'Option pour le paiement de la taxe d’après les débits.':'',
+ s.tax==='franchise'?franchiseText(b.day):s.debits?'Option pour le paiement de la taxe d’après les débits.':'',
  b.kind==='invoice'?s.instructions:'',
  b.kind==='invoice'?'Aucun escompte pour paiement anticipé.':'',
  b.kind==='invoice'&&d.business?'Retard de paiement dès le lendemain de l’échéance. Taux de refinancement de la BCE applicable au semestre, majoré de 10 points. Indemnité forfaitaire pour frais de recouvrement de 40 € par facture impayée.':'',
