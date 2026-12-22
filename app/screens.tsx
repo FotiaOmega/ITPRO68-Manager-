@@ -4,6 +4,7 @@ import {LockKeyhole,LogOut,FolderOpen,FileUp,ArrowDownLeft,ArrowUpRight,Calendar
 import {CalendarExport,Suggestions} from './Diary';
 import {MonthCalendar} from './operations';
 import {chartPick,daysApart,download,movements} from './activity';
+import {backupNotice,markDay} from './retention';
 import {Billing} from './Billing';
 import {Devices,Focus,Shortcuts,TaskList} from './tracker';
 import {Avatar,Badge,Empty,SearchBox,useWork} from './ui';
@@ -213,7 +214,8 @@ function Finance(){
  </section></div>
 }
 function Settings(){
- const {show,reload}=useWork();
+ const {show,reload,marks,rows,day}=useWork();
+ const backup=backupNotice(marks,Object.values(rows).some(list=>list.length>0),day);
  return <div className="board settings"><section className="card pad"><h2>Mon espace</h2>
  <p className="hint">Guillaume Kienlen · ITPRO68 · Bartenheim</p>
  <div className="info"><ShieldCheck/><span>Espace privé. Utilise le même compte ChatGPT sur ton téléphone et ton ordinateur.</span></div>
@@ -221,6 +223,7 @@ function Settings(){
  <a className="btn outline full" href="/signout-with-chatgpt?return_to=%2F" target="_top"><LogOut/>Se déconnecter</a>
  <div className="subsection"><h3>Sauvegardes</h3>
  <p className="hint">Le fichier chiffré .itpro68 inclut les fiches, les signatures et les documents de facturation. Les factures et avoirs archivés restent consultables sans réémission.</p>
+ {backup?<div className="warning" role="status">{backup}</div>:marks?.backupAt&&<p className="hint">Dernière sauvegarde : {markDay(marks.backupAt)}.</p>}
  <button className="btn primary full" onClick={()=>show({type:'backup'})}><LockKeyhole/>Sauvegarde chiffrée</button>
  <button className="btn outline full" onClick={()=>show({type:'restore'})}><FolderOpen/>Vérifier ou restaurer</button></div>
  <div className="subsection"><h3>Données de l’app iPhone</h3>

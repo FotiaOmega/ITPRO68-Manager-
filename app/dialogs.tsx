@@ -154,5 +154,6 @@ function Document({row:v}:{row:Visit}){
 function Remove({row}:{row:Entry}){
  const {save,show,busy}=useWork();
  return <Sheet title="Confirmer la suppression"><p>Supprimer définitivement « {row.kind==='person'?row.name:row.label} » de {row.kind==='expense'?'tes dépenses':'ton espace'} ?</p>
+ {row.kind==='person'&&<p className="hint">Une ancienne sauvegarde ne pourra pas recréer cette fiche. Fais ensuite une nouvelle sauvegarde et détruis les fichiers précédents : ils contiennent encore ses données.</p>}
  <div className="tools split"><button className="btn outline" onClick={()=>show(null)}>Annuler</button><button disabled={busy} className="btn delete" onClick={async()=>{if(await save(row,true))show(null)}}><Trash2/>Supprimer</button></div></Sheet>
 }

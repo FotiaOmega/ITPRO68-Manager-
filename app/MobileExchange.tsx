@@ -23,7 +23,7 @@ export function MobileExchange(){
    const json:unknown=JSON.parse(await file.text());
    const current=await snapshot().catch(()=>null);
    if(!current){fail('Connexion nécessaire pour comparer les versions. Aucune donnée importée.');return}
-   setPlan(previewMobileImport(json,current.rows,current.day));
+   setPlan(previewMobileImport(json,current.rows,current.day,current.erased));
   }catch{fail('Fichier incompatible. Choisis un fichier JSON complet de l’application iPhone. Aucune donnée importée.')}
   finally{setReading(false)}
  }

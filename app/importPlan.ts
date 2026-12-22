@@ -7,7 +7,7 @@ const packet=z.object({
   changed:z.array(z.string().guid()), demo:z.literal(false).optional()
 }).strict();
 
-export function previewMobileImport(json:unknown, local:Store, limitDay?:string){
+export function previewMobileImport(json:unknown, local:Store, limitDay?:string, erased:string[]=[]){
  const file=packet.parse(json);
  const input=[...file.people,...file.visits,...file.expenses];
  const changes=new Set(file.changed);
@@ -34,7 +34,8 @@ export function previewMobileImport(json:unknown, local:Store, limitDay?:string)
     const compare=(v:typeof before)=>JSON.stringify({...v,paid:'',method:''});
     if(compare(before)!==compare(incoming))problem='Rapport signé ou payé';
    }
-  }else if(incoming.rev!==0)problem='Fiche web absente';
+  }else if(erased.includes(incoming.id))problem='Client supprimé';
+  else if(incoming.rev!==0)problem='Fiche web absente';
   let title:string;
   if(incoming.kind==='person'){
    title=incoming.name+' · '+(incoming.city||incoming.plan);

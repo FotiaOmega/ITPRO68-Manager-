@@ -4,6 +4,7 @@ import {RefreshCw,Search,CloudCheck,CloudOff,Plus,Menu,LockKeyhole} from 'lucide
 import {arrange,recordSchema,today,type Entry} from './model';
 import {Brand,HomeButton,PortalAlerts,Workspace,menu,type Page,type Panel} from './ui';
 import {afterAccess,afterSave,type PortalAlert} from './alerts';
+import type {Marks} from './retention';
 import {Screens} from './screens';
 import {Dialogs} from './dialogs';
 import {readSpace,SessionChanged} from './session';
@@ -18,6 +19,7 @@ export default function App(){
  const [book,setBook]=useState(emptyBook);
  const [live,setLive]=useState<Entry[]>([]);
  const [alerts,setAlerts]=useState<PortalAlert[]>([]);
+ const [marks,setMarks]=useState<Marks|null>(null);
  const [access,setAccess]=useState<'guest'|'unavailable'|'ready'>('unavailable');
  const [online,setOnline]=useState(true);
  const [busy,setBusy]=useState(false),[panel,setPanel]=useState<Panel|null>(null);
@@ -35,7 +37,7 @@ export default function App(){
   space.current='';
   editing.current=false;
   setAccess('guest');
-  setLive([]);setAlerts([]);setSources(emptySources());setBook(emptyBook());setPanel(null);setIssue('');setNotice('');
+  setLive([]);setAlerts([]);setMarks(null);setSources(emptySources());setBook(emptyBook());setPanel(null);setIssue('');setNotice('');
   setLoading(false);setOnline(false);setPage('home');setFinanceView(undefined);
  },[]);
  async function snapshot(){
@@ -45,8 +47,8 @@ export default function App(){
   try{
    const data=await readSpace(expected,false);
    if(space.current!==expected||requestId!==sequence.current||writing.current)throw Error();
-   setLive(data.rows);setBook(data.book);if(data.alerts)setAlerts(data.alerts);setOnline(true);
-   return {space:expected,rows:arrange(data.rows),day:today(),book:data.book};
+   setLive(data.rows);setBook(data.book);if(data.alerts)setAlerts(data.alerts);if(data.marks)setMarks(data.marks);setOnline(true);
+   return {space:expected,rows:arrange(data.rows),day:today(),book:data.book,erased:data.marks?.erased};
   }catch(e){if(e instanceof SessionChanged && space.current===expected)requireLogin();throw e}
  }
  async function load(explicit=false){
@@ -58,7 +60,7 @@ export default function App(){
    const data=await readSpace(expected,false);
    if(n!==sequence.current)return;
    space.current=data.space;
-   setAccess('ready');setOnline(true);setLive(data.rows);setBook(data.book);if(data.alerts)setAlerts(data.alerts);
+   setAccess('ready');setOnline(true);setLive(data.rows);setBook(data.book);if(data.alerts)setAlerts(data.alerts);if(data.marks)setMarks(data.marks);
    if(explicit)msg('Données actualisées');
   }catch(e){if(n===sequence.current){
    if(e instanceof SessionChanged)requireLogin();
@@ -107,6 +109,22 @@ export default function App(){
    return null;
   }finally{clearTimeout(timer);writing.current=false;setBusy(false)}
  }
+ // Date du téléchargement, conservée par le serveur pour tous les appareils.
+ async function recordBackup():Promise<boolean>{
+  const expected=activeSpace;
+  if(!expected||space.current!==expected)return false;
+  const abort=new AbortController(),timer=window.setTimeout(()=>abort.abort(),16000);
+  try{
+   const r=await fetch('/api/records',{method:'POST',cache:'no-store',mode:'same-origin',credentials:'same-origin',redirect:'error',
+    headers:{'Content-Type':'application/json','X-ITPRO-Request':'manager','X-ITPRO-Space':expected},body:JSON.stringify({backup:true}),signal:abort.signal});
+   if(space.current!==expected)return false;
+   if([401,403,412].includes(r.status)){requireLogin();return false}
+   const {at}=await r.json() as {at?:string};
+   if(!r.ok||!at)return false;
+   setMarks(old=>old&&{...old,backupAt:at});return true;
+  }catch{return false}
+  finally{clearTimeout(timer)}
+ }
  async function save(source:Entry,remove=false):Promise<Entry|null>{
   const parse=recordSchema.safeParse(source);
   if(!parse.success){const detail=parse.error.issues[0];setIssue(detail.code==='custom'?detail.message:'Vérifie les montants, les dates et les champs obligatoires.');return null}
@@ -121,11 +139,13 @@ export default function App(){
     const r=await fetch('/api/records',{method:'POST',cache:'no-store',mode:'same-origin',credentials:'same-origin',headers:{'Content-Type':'application/json','X-ITPRO-Request':'manager','X-ITPRO-Space':expected},body:JSON.stringify({row,remove}),signal:abort.signal,redirect:'error'});
     if(expected!==space.current)return null;
     if([401,403,412].includes(r.status)){requireLogin();return null}
-    const data=await r.json() as {row:Entry,message?:string,portalPending?:boolean};
+    const data=await r.json() as {row:Entry,message?:string,portalPending?:boolean,erasedAt?:string};
     if(space.current!==expected)return null;
     if(!r.ok){setIssue(data.message||'La modification a échoué.');return null}
     if(data.row?.id!==row.id||data.row.kind!==row.kind||data.row.rev!==row.rev+1)throw Error();
-    setLive(prev=>update(prev,data.row));setAlerts(old=>afterSave(old,row,remove,!!data.portalPending));setOnline(true);msg(data.portalPending?'Enregistré. Relance la synchronisation depuis la fiche client.':remove?'Fiche supprimée':'Enregistré dans ton espace');return data.row;
+    setLive(prev=>update(prev,data.row));setAlerts(old=>afterSave(old,row,remove,!!data.portalPending));setOnline(true);
+    const {erasedAt}=data;if(erasedAt)setMarks(old=>old&&{...old,erased:[...old.erased,row.id],erasedAt});
+    msg(data.portalPending?'Enregistré. Relance la synchronisation depuis la fiche client.':remove?'Fiche supprimée':'Enregistré dans ton espace');return data.row;
   }catch{if(space.current!==expected)return null;setOnline(false);setIssue('Enregistrement non confirmé. Vérifie ta connexion et actualise les données avant de recommencer.');return null}
   finally{clearTimeout(timer);writing.current=false;setBusy(false)}
  }
@@ -145,7 +165,7 @@ export default function App(){
    </section>
  </main>;
  const onHome=page==='home';
- return <Workspace.Provider value={{space:activeSpace,rows,day,date,selectDate,page,go,financeView,show,save,busy,msg,online,issue,getPerson,snapshot,book,billAction,alerts,trackAccess:(id,state)=>setAlerts(old=>afterAccess(old,id,state)),sources,replaceSource:(key,items)=>setSources(old=>({...old,[key]:items})),reload:()=>load(true)}}>
+ return <Workspace.Provider value={{space:activeSpace,rows,day,date,selectDate,page,go,financeView,show,save,busy,msg,online,issue,getPerson,snapshot,book,billAction,marks,recordBackup,alerts,trackAccess:(id,state)=>setAlerts(old=>afterAccess(old,id,state)),sources,replaceSource:(key,items)=>setSources(old=>({...old,[key]:items})),reload:()=>load(true)}}>
  <div className="shell">
   <aside className="side">
    <HomeButton className="wordmark"/>

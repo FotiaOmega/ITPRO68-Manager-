@@ -17,7 +17,13 @@ Dans Safari sur iPhone, choisir Partager, puis « Sur l’écran d’accueil ».
 - Une prestation par intervention, avec trajet et pièces. Les tarifs peuvent être adaptés dans la fiche. Les montants sont stockés en centimes.
 - Les devis sont des estimations imprimables et les comptes rendus peuvent comporter un tracé manuscrit. La signature fige le contenu de l’intervention. Les notes internes du client restent en dehors du rapport.
 - Un seul règlement intégral par intervention. Les corrections de règlement ne déclenchent aucun remboursement. Les recettes et dépenses suivent leur date de mouvement. Les abonnements sont des prévisions.
-- Dans Réglages, choisir « Sauvegarde chiffrée » pour créer un fichier `.itpro68`. Conserver la phrase secrète séparément et tester le fichier avec « Vérifier ou restaurer ». Le CSV mensuel contient des données privées et doit rester dans un emplacement protégé. Le suivi ne prend en charge ni la facturation légale, ni la comptabilité fiscale, ni les paiements par carte, ni la récupération des réservations publiques.
+- Dans Réglages, choisir « Sauvegarde chiffrée » pour créer un fichier `.itpro68`. Conserver la phrase secrète séparément et tester le fichier avec « Vérifier ou restaurer ». Un rappel s’affiche à l’accueil et dans Réglages après 7 jours sans sauvegarde (`backupDays` dans `app/retention.ts`), ou dès qu’un client est supprimé. Garder les deux derniers fichiers et détruire les plus anciens. Le CSV mensuel contient des données privées et doit rester dans un emplacement protégé. Le suivi ne prend en charge ni la facturation légale, ni la comptabilité fiscale, ni les paiements par carte, ni la récupération des réservations publiques.
+
+## Clients supprimés
+
+La suppression d’un client efface sa fiche. Il reste dans la table `records` une ligne `erased` avec son identifiant aléatoire et la date, sans nom, coordonnées ni notes. Cette ligne empêche une ancienne sauvegarde ou un import iPhone de recréer le client ou ses dossiers. Pour le retrouver, créer une nouvelle fiche.
+
+Les fichiers de sauvegarde plus anciens contiennent encore ses données : faire une nouvelle sauvegarde, puis les détruire. Le registre ne connaît pas les clients supprimés avant sa mise en place et n’est pas copié dans les sauvegardes.
 
 ## Accès du propriétaire
 

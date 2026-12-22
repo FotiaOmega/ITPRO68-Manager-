@@ -3,6 +3,7 @@ import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 
 import {ReceiptText,ListChecks,MonitorSmartphone,X,Search,CalendarDays,UsersRound,Wallet,LayoutGrid,BookOpen,Settings2,FileText,Inbox,Check,Clock3,Receipt,FileCheck2,Play,CalendarCheck2,Ban} from 'lucide-react';
 import type {Entry,Visit,Expense,Person,Store,Task,Device} from './model';
 import type {PortalAlert} from './alerts';
+import type {Marks} from './retention';
 import type {Block,Sources} from './agenda';
 import type {Book,BillingCommand,BillingRow,Bill} from './invoicing';
 import {initials,statusLabel} from './model';
@@ -36,7 +37,8 @@ export type Work={
  sources:Sources;replaceSource:(key:keyof Sources,items:Block[])=>void;
  alerts:PortalAlert[];trackAccess:(id:string,state:{pending:boolean,closing:boolean}|null)=>void;
  book:Book;billAction:(command:BillingCommand)=>Promise<BillingRow|null>;
- snapshot:()=>Promise<{space:string,rows:Store,day:string,book:Book}>;
+ snapshot:()=>Promise<{space:string,rows:Store,day:string,book:Book,erased?:string[]}>;
+ marks:Marks|null;recordBackup:()=>Promise<boolean>;
 };
 export const Workspace=createContext<Work>(null!);
 export const useWork=()=>useContext(Workspace);
