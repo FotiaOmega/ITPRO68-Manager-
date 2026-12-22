@@ -2,7 +2,7 @@
 import {useEffect,useState} from 'react';
 import {LockKeyhole,RefreshCw,ShieldCheck} from 'lucide-react';
 import type {Person} from './model';
-import {useWork} from './ui';
+import {Notice,useWork,type Message} from './ui';
 
 type State={pending:boolean,updated:number,closing:boolean}|null;
 type Action='status'|'enable'|'refresh'|'disable';
@@ -13,7 +13,8 @@ export function ClientAccess({person}:{person:Person}){
   const [access,setAccess]=useState<State|undefined>();
   const [waiting,setWaiting]=useState(false);
   const [syncFailed,setSyncFailed]=useState(false);
-  const [message,setMessage]=useState('');
+  const [message,setMessage]=useState<Message|null>(null);
+  const fail=(text:string)=>setMessage({text,error:true});
   const [confirm,setConfirm]=useState(false);
   const {id,rev,email}=person;
   // La fiche et l’alerte de la page suivent le même état.
@@ -22,7 +23,7 @@ export function ClientAccess({person}:{person:Person}){
     // Même si la réponse de Manager se perd, laisser la relance disponible.
     setAccess(current=>current?{...current,closing:true}:current);
     trackAccess(id,{pending:true,closing:true});
-    setMessage('Révocation non confirmée. Vérifie la connexion et relance la révocation.');
+    fail('Révocation non confirmée. Vérifie la connexion et relance la révocation.');
   }
   async function request(action:Action,signal?:AbortSignal){
     const response=await fetch('/api/records',{method:'POST',cache:'no-store',mode:'same-origin',credentials:'same-origin',redirect:'error',
@@ -33,7 +34,7 @@ export function ClientAccess({person}:{person:Person}){
     return {response,result};
   }
   async function perform(action:Action,signal?:AbortSignal){
-    setWaiting(true);setMessage('');setSyncFailed(false);
+    setWaiting(true);setMessage(null);setSyncFailed(false);
     try{
       const {response,result}=await request(action,signal);
       if(signal?.aborted)return;
@@ -45,29 +46,29 @@ export function ClientAccess({person}:{person:Person}){
         if(state!==undefined)settle(state);
         else {setAccess(undefined);trackAccess(id,{pending:true,closing:false})}
         setSyncFailed(true);
-        setMessage(state?.pending?'La dernière publication a échoué. Relance la synchronisation.':result.message||'Connexion non confirmée.');
+        fail(state?.pending?'La dernière publication a échoué. Relance la synchronisation.':result.message||'Connexion non confirmée.');
         return;
       }
       if(!response.ok||!('portal' in result)){
         setAccess(undefined);
-        setMessage((action==='disable'?'Révocation non confirmée. ':'')+(result.message||'Rouvre la fiche pour vérifier son accès.'));
+        fail((action==='disable'?'Révocation non confirmée. ':'')+(result.message||'Rouvre la fiche pour vérifier son accès.'));
         return;
       }
       settle(result.portal??null);
-      if(action==='disable')setMessage(result.portal===null?'Accès désactivé et sessions fermées.':'L’accès a changé. Vérifie son état avant de continuer.');
-      else if(action!=='status'&&result.portal&&!result.portal.pending&&!result.portal.closing)setMessage('Espace synchronisé. Le client peut demander son code.');
+      if(action==='disable')setMessage(result.portal===null?{text:'Accès désactivé et sessions fermées.'}:{text:'L’accès a changé. Vérifie son état avant de continuer.',error:true});
+      else if(action!=='status'&&result.portal&&!result.portal.pending&&!result.portal.closing)setMessage({text:'Espace synchronisé. Le client peut demander son code.'});
     }catch{
       if(action==='disable'){revokeUnconfirmed();return}
       if(!signal?.aborted){
         if(action!=='status')trackAccess(id,{pending:true,closing:false});
-        setAccess(undefined);setMessage('État non confirmé. Vérifie la connexion et réessaie.');
+        setAccess(undefined);fail('État non confirmé. Vérifie la connexion et réessaie.');
       }
     }finally{if(!signal?.aborted){setWaiting(false);setConfirm(false)}}
   }
   useEffect(()=>{
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),13000);
-    controller.signal.addEventListener('abort',()=>{setWaiting(false);setMessage('Accès à vérifier.')});
+    controller.signal.addEventListener('abort',()=>{setWaiting(false);fail('Accès à vérifier.')});
     void perform('status',controller.signal).finally(()=>clearTimeout(timer));
     return ()=>{clearTimeout(timer);controller.abort()};
   },[id,rev,space]);
@@ -93,6 +94,6 @@ export function ClientAccess({person}:{person:Person}){
           {confirm&&<button className="btn outline compact" disabled={disabled} onClick={()=>setConfirm(false)}>Annuler</button>}</>}
     </div>
     {access&&!access.closing&&access.updated>0&&<a href={portal} target="_blank" rel="noopener noreferrer">Ouvrir espace.itpro68.com</a>}
-    <div role="status">{waiting&&access!==undefined?'Mise à jour…':message}</div>
+    {waiting&&access!==undefined?<p role="status">Mise à jour…</p>:<Notice message={message}/>}
   </section>;
 }

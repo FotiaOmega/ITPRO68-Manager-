@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useMemo,useState,type FormEvent} from 'react';
 import {Building2,Check,ClipboardList,Copy,CreditCard,Download,FileText,Mail,Plus,Printer,ReceiptText,Share2,Trash2} from 'lucide-react';
-import {useWork,Sheet,Empty,SearchBox,Brand} from './ui';
+import {useWork,Sheet,Empty,Notice,SearchBox,Brand,type Message} from './ui';
 import {amounts,bookCsv,currentBills,draftSchema,emptyBook,issueProblem,legalName,makeInvoice,newDraft,nextSeq,operations,rateText,rates,reference,sellerSchema,sums,terms,type Bill,type Book,type Line,type Seller} from './invoicing';
 import {euros,normalized,parseMoney,pretty,shortDate,total,type Visit} from './model';
 import {download} from './activity';
@@ -214,15 +214,15 @@ export function PDFButtons({bill}:{bill:Bill}){
  return <div className="not-paper">
   {file?<><a className="btn primary full" download={file.file.name} href={file.url}><Download/>Télécharger le PDF</a>
     {navigator.canShare?.({files:[file.file]})&&<button className="btn outline full" onClick={share}><Share2/>Partager le PDF</button>}</>:
-    <p role="status">{failed?'PDF direct indisponible pour ce texte. Utilise l’impression.':'Préparation du PDF…'}</p>}
-  {message&&<p role="status">{message}</p>}
+    failed?<Notice message={{text:'PDF direct indisponible pour ce texte. Utilise l’impression.',error:true}}/>:<p role="status">Préparation du PDF…</p>}
+  <Notice message={message?{text:message,error:true}:null}/>
   <button className="btn outline full" onClick={()=>window.print()}><Printer/>Imprimer ou enregistrer</button>
  </div>
 }
 export function BillDocument({bill:b,archive=false}:{bill:Bill;archive?:boolean}){
  const {book,rows,show,busy,day,billAction,getPerson}=useWork();
  const [reason,explain]=useState(''),[credit,toggle]=useState(false),[checked,confirm]=useState(false);
- const [feedback,say]=useState('');
+ const [feedback,say]=useState<Message|null>(null);
  const v=rows.visits.find(x=>x.id===b.draft.visitId);
  const live=!archive&&v&&active(book,v)?.id===b.id;
  const seq=nextSeq(book);
@@ -239,8 +239,8 @@ export function BillDocument({bill:b,archive=false}:{bill:Bill;archive?:boolean}
   {live&&v&&(v.paid?<p className="info">Réglée le {pretty(v.paid)} · {v.method}</p>:
    <><button className="btn outline full" onClick={()=>show({type:'payment',row:v})}><CreditCard/>Enregistrer le règlement</button>
     <a className="btn outline full" href={'mailto:'+encodeURIComponent(email??'')+'?subject='+encodeURIComponent('Suivi de la facture '+b.number)+'&body='+encodeURIComponent(body)}><Mail/>Préparer une relance</a>
-    <button className="btn outline full" onClick={async()=>{try{await navigator.clipboard.writeText(body);say('Texte copié')}catch{say('Copie indisponible. Utilise le brouillon par e-mail.')}}}><Copy/>Copier la relance</button>
-    {feedback&&<p role="status">{feedback}</p>}
+    <button className="btn outline full" onClick={async()=>{try{await navigator.clipboard.writeText(body);say({text:'Texte copié'})}catch{say({text:'Copie indisponible. Utilise le brouillon par e-mail.',error:true})}}}><Copy/>Copier la relance</button>
+    <Notice message={feedback}/>
     <button className="link minor full" onClick={()=>toggle(!credit)}>Annuler par avoir intégral</button>
     {credit&&<div className="form"><label>Motif de l’avoir<textarea value={reason} maxLength={300} onChange={e=>explain(e.target.value)}/></label>
      <label className="check"><input type="checkbox" checked={checked} onChange={e=>confirm(e.target.checked)}/>Émettre l’avoir {reference(b.issuer,seq)} et rouvrir la facturation. Aucun remboursement automatique.</label>

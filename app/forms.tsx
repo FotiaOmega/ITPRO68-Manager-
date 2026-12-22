@@ -100,7 +100,7 @@ export function VisitForm({row,keepPrice=false}:{row:Visit;keepPrice?:boolean}){
     <div className="billtotal"><button type="button" className="link" onClick={()=>reprice({})}><Calculator size={16}/>Recalculer</button><b>{Number.isFinite(total(v))?euros(total(v)):'—'}</b></div>
   </section>
   <label>{isQuote?'Précisions':'Compte rendu'}<textarea value={v.work} onChange={e=>update({work:e.target.value})} placeholder="Détails visibles sur le document client" maxLength={3000}/></label>
-  {err&&<p className="errorblock">{err}</p>}<Submit row={row} label={isQuote?'Enregistrer le devis':'Enregistrer l’intervention'}/>
+  {err&&<p className="errorblock" role="alert">{err}</p>}<Submit row={row} label={isQuote?'Enregistrer le devis':'Enregistrer l’intervention'}/>
  </form></Sheet>
 }
 export function ExpenseForm({row}:{row:Expense}){
@@ -116,7 +116,7 @@ export function ExpenseForm({row}:{row:Expense}){
  <div className="pair"><label>Montant (€)<input name="amount" required inputMode="decimal" placeholder="0,00" defaultValue={row.amount?centsText(row.amount):''}/></label>
  <label>Date<input type="date" name="date" required min="2000-01-01" max={day} defaultValue={row.date}/></label></div>
  <label>Catégorie<select name="category" defaultValue={row.category}>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
- <label>Notes<textarea name="notes" defaultValue={row.notes} maxLength={500}/></label>{err&&<p className="errorblock">{err}</p>}
+ <label>Notes<textarea name="notes" defaultValue={row.notes} maxLength={500}/></label>{err&&<p className="errorblock" role="alert">{err}</p>}
  <Submit row={row} canRemove/></form></Sheet>
 }
 export function Payment({row}:{row:Visit}){
@@ -171,6 +171,6 @@ export function Report({row}:{row:Visit}){
  onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
  <path d={ink||undefined} fill="none" stroke="#132551" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"/></svg></div>
  <small>Une signature fige le rapport dans cette fiche.</small>
- {error&&<p className="errorblock">{error}</p>}
+ {error&&<p className="errorblock" role="alert">{error}</p>}
  <Submit row={row} label={row.state==='fini'?'Enregistrer le rapport':'Terminer l’intervention'}/></form></Sheet>
 }

@@ -2,7 +2,7 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {RefreshCw,Search,CloudCheck,CloudOff,Plus,Menu,LockKeyhole} from 'lucide-react';
 import {arrange,recordSchema,today,type Entry} from './model';
-import {Brand,PortalAlerts,Workspace,menu,type Page,type Panel} from './ui';
+import {Brand,HomeButton,PortalAlerts,Workspace,menu,type Page,type Panel} from './ui';
 import {afterAccess,afterSave,type PortalAlert} from './alerts';
 import {Screens} from './screens';
 import {Dialogs} from './dialogs';
@@ -141,14 +141,14 @@ export default function App(){
      <p>{access==='guest'?'Connecte-toi avec ton compte ChatGPT pour retrouver tes clients et ton planning.':'Impossible de charger tes données. Vérifie ta connexion internet et réessaie.'}</p>
      {access==='guest'&&<a href="/signin-with-chatgpt?return_to=%2F" target="_top" className="btn primary full"><LockKeyhole/>Se connecter</a>}
      <button className="btn outline full" onClick={()=>load(true)} disabled={refreshing}><RefreshCw className={refreshing?'spin':''}/>Réessayer</button>
-     {notice&&<p role="status">{notice}</p>}
+     {notice&&<p role="alert">{notice}</p>}
    </section>
  </main>;
  const onHome=page==='home';
  return <Workspace.Provider value={{space:activeSpace,rows,day,date,selectDate,page,go,financeView,show,save,busy,msg,online,issue,getPerson,snapshot,book,billAction,alerts,trackAccess:(id,state)=>setAlerts(old=>afterAccess(old,id,state)),sources,replaceSource:(key,items)=>setSources(old=>({...old,[key]:items})),reload:()=>load(true)}}>
  <div className="shell">
   <aside className="side">
-   <button onClick={()=>go('home')} className="wordmark"><Brand/></button>
+   <HomeButton className="wordmark"/>
    <div className="navgroup">{menu.slice(0,-1).map(({id,icon:Icon,name})=><button key={id} aria-label={name} title={name} className={'navbtn '+(id===page?'active':'')} aria-current={page===id?'page':undefined} onClick={()=>go(id)}><Icon/>{id==='home'?'Tableau de bord':name}{id==='tasks'&&late>0&&<b className="nav-count">{late}</b>}</button>)}</div>
    <div className="navbottom">
     <button className="navbtn sync" aria-label="Actualiser les données" onClick={()=>load(true)} disabled={refreshing}>{online?<CloudCheck/>:<CloudOff/>}{online?'Synchronisé':'Hors connexion'}<RefreshCw size={15} className={refreshing?'spin':''}/></button>
@@ -157,7 +157,7 @@ export default function App(){
    </div>
   </aside>
   <main><div className="wrap">
-    <div className="mobile-top"><button onClick={()=>go('home')}><Brand/></button>
+    <div className="mobile-top"><HomeButton/>
      <span className="mode">{online?<><LockKeyhole size={15}/>Privé</>:<><CloudOff size={16}/>Hors ligne</>}</span>
      <button className="iconbtn" aria-label="Rechercher" onClick={()=>show({type:'search'})}><Search/></button>
      <button className="avatar menu-toggle" aria-label="Plus d’options" onClick={()=>show({type:'more'})}><Menu size={19}/>{late>0&&<i/>}</button>
@@ -171,7 +171,7 @@ export default function App(){
       <button className="btn primary" onClick={()=>show({type:'new'})}><Plus/>Ajouter</button>
      </div>
     </div>
-    {!online&&<button className="errorblock" onClick={()=>load(true)}>Connexion interrompue. Appuie ici pour actualiser.</button>}
+    <div role="alert">{!online&&<button className="errorblock" onClick={()=>load(true)}>Connexion interrompue. Appuie ici pour actualiser.</button>}</div>
     <PortalAlerts/>
     <Screens key={page}/>
 
@@ -182,6 +182,6 @@ export default function App(){
  </div>
  {panel&&<Dialogs key={panel.type} panel={panel}/>}
  <SessionGuard space={activeSpace} expire={requireLogin}/>
- {!panel&&(notice||issue)&&<div className={'toast '+(issue?'bad':'')} role="status" onClick={()=>{setNotice('');setIssue('')}}>{issue||notice}</div>}
+ {!panel&&(notice||issue)&&<div className={'toast '+(issue?'bad':'')} role={issue?'alert':'status'} onClick={()=>{setNotice('');setIssue('')}}>{issue||notice}</div>}
  </Workspace.Provider>
 }

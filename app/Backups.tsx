@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {Download,FileCheck2,LockKeyhole,ShieldCheck,Upload} from 'lucide-react';
-import {Sheet,useWork} from './ui';
+import {Notice,Sheet,useWork,type Message} from './ui';
 import {pretty,type Entry} from './model';
 import {BackupError,fileLimit,minPass,openBackup,restorePlan,sealBackup} from './backup';
 
@@ -77,19 +77,20 @@ export function BackupRestore(){
   const pass=useRef<HTMLInputElement>(null),input=useRef<HTMLInputElement>(null);
   const [plan,preview]=useState<ReturnType<typeof restorePlan>|null>(null);
   const [running,mark]=useState(false),[finished,finish]=useState(false);
-  const [saved,count]=useState(0),[message,notify]=useState('');
+  const [saved,count]=useState(0),[message,notify]=useState<Message|null>(null);
+  const fail=(text:string)=>notify({text,error:true});
   async function inspect(){
     if(running)return;
     const file=input.current?.files?.[0];
-    if(!file||file.size>fileLimit){notify('Choisis un fichier .itpro68 de 32 Mo maximum.');return}
+    if(!file||file.size>fileLimit){fail('Choisis un fichier .itpro68 de 32 Mo maximum.');return}
     const password=pass.current!.value;
     pass.current!.value='';
-    mark(true);notify('');
+    mark(true);notify(null);
     try{
       const backup=await openBackup(new Uint8Array(await file.arrayBuffer()),password);
       const current=await snapshot();
       preview(restorePlan(backup,current));
-    }catch(e){notify(e instanceof BackupError?e.message:'Vérification impossible. Vérifie le fichier et ta connexion.')}
+    }catch(e){fail(e instanceof BackupError?e.message:'Vérification impossible. Vérifie le fichier et ta connexion.')}
     finally{mark(false)}
   }
   async function restore(){
@@ -100,9 +101,9 @@ export function BackupRestore(){
         if(!await save(row))throw Error();
         count(n=>n+1);
       }
-      notify('Restauration terminée. Les fiches existantes ont été conservées.');
+      notify({text:'Restauration terminée. Les fiches existantes ont été conservées.'});
     }catch{
-      notify('Restauration interrompue. Les ajouts confirmés sont conservés. Rouvre le fichier pour vérifier les fiches restantes.');
+      fail('Restauration interrompue. Les ajouts confirmés sont conservés. Rouvre le fichier pour vérifier les fiches restantes.');
     }finally{mark(false);finish(true)}
   }
   return <Sheet title="Vérifier ou restaurer" blocked={running}>
@@ -127,7 +128,7 @@ export function BackupRestore(){
         {!finished&&<button className="btn primary full" disabled={running||busy} onClick={restore}><Upload/>{running?'Restauration…':'Restaurer ('+plan.pending.length+')'}</button>}
       </>}
     </>}
-    {message&&<p role="status">{message}</p>}
+    <Notice message={message}/>
     <button className="btn outline full" disabled={running} onClick={()=>show(null)}>{finished||!plan?.pending.length?'Fermer':'Annuler'}</button>
   </Sheet>
 }

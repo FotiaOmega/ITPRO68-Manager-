@@ -14,6 +14,10 @@ export function monthGrid(date:string) {
  const start=week(m+'-01')[0],end=week(shift(slide(m,1)+'-01',-1))[6];
  return Array.from({length:daysApart(end,start)+1},(_,i)=>shift(start,i));
 }
+// Mois affiché par le graphique : aperçu au survol ou au focus, sinon mois choisi, sinon le dernier.
+export function chartPick(months:string[],preview:string,chosen:string){
+ return [preview,chosen].map(m=>months.indexOf(m)).find(i=>i>=0)??months.length-1;
+}
 export function shiftMonth(date:string,step:number){
  const m=slide(date.slice(0,7),step);
  const last=shift(slide(m,1)+'-01',-1);

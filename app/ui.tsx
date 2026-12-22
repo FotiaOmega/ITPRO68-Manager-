@@ -41,6 +41,16 @@ export type Work={
 export const Workspace=createContext<Work>(null!);
 export const useWork=()=>useContext(Workspace);
 export function Brand(){return <div className="brand"><img src="/favicon.svg" height="37" width="37" alt=""/><span>ITPRO<span>68</span></span></div>}
+export function HomeButton({className}:{className?:string}){
+ const {go}=useWork();
+ return <button className={className} aria-label="ITPRO68, accueil" onClick={()=>go('home')}><Brand/></button>
+}
+// Une erreur est annoncée tout de suite, une confirmation attend la fin de la lecture en cours.
+export type Message={text:string,error?:boolean};
+export function Notice({message}:{message:Message|null}){
+ if(!message)return null;
+ return message.error?<p className="errorblock" role="alert">{message.text}</p>:<p className="info" role="status">{message.text}</p>
+}
 export function Avatar({name}:{name:string}){
  const variant=(name.charCodeAt(0)+name.length)%5;
  return <span aria-hidden className={'avatar a'+variant}>{initials(name)}</span>

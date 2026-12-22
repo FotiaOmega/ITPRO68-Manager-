@@ -4,7 +4,7 @@ import {CalendarClock,CalendarPlus,Download,Smartphone} from 'lucide-react';
 import {download,eventFile,openVisit} from './activity';
 import {emptySources,eventLink,overlaps,period,phoneLinks,slots,type Sources} from './agenda';
 import {newVisit,pretty,readable,type Visit} from './model';
-import {Sheet,useWork} from './ui';
+import {Notice,Sheet,useWork,type Message} from './ui';
 
 export function CalendarExport({items,month}:{items:Visit[];month?:string}){
  const {show}=useWork();
@@ -34,7 +34,8 @@ export function Suggestions(){
 export function Diary({id}:{id?:string}){
  const {rows,date,day,sources=emptySources(),replaceSource,show}=useWork();
  const [details,include]=useState(false),[lead,alarm]=useState(30);
- const [info,notify]=useState(''),[loading,spin]=useState(false);
+ const [info,notify]=useState<Message|null>(null),[loading,spin]=useState(false);
+ const fail=(text:string)=>notify({text,error:true});
  const month=date.slice(0,7);
  const items=rows.visits.filter(v=>id?v.id===id:v.date.startsWith(month));
  const selected=items.filter(openVisit);
@@ -44,18 +45,18 @@ export function Diary({id}:{id?:string}){
   try{
    const data=eventFile(selected,rows.people,Date.now(),details,lead);
    download('ITPRO68-'+(id?selected[0].date+'-'+id.slice(0,6):month)+'.ics',data,'text/calendar;charset=utf-8');
-   notify('Export préparé. Un nouvel import manuel peut créer des doublons.');
-  }catch{notify('Vérifie les heures de tes rendez-vous.')}
+   notify({text:'Export préparé. Un nouvel import manuel peut créer des doublons.'});
+  }catch{fail('Vérifie les heures de tes rendez-vous.')}
  }
  async function read(file:File,key:keyof Sources){
-  if(file.size>2_000_000){notify('Choisis un fichier .ics de moins de 2 Mo.');return}
+  if(file.size>2_000_000){fail('Choisis un fichier .ics de moins de 2 Mo.');return}
   spin(true);
   try{
    const {readAvailability}=await import('./readAgenda');
    const {blocks,skipped}=readAvailability(await file.text(),day);
    replaceSource(key,blocks);
-   notify(blocks.length+' plages retenues. '+(skipped?skipped+' entrées ou séries non prises en charge. Vérifie ton agenda avant de confirmer un rendez-vous.':''));
-  }catch{notify('Format non reconnu ou agenda trop volumineux. Les horaires précédents sont conservés.')}
+   notify({text:blocks.length+' plages retenues. '+(skipped?skipped+' entrées ou séries non prises en charge. Vérifie ton agenda avant de confirmer un rendez-vous.':'')});
+  }catch{fail('Format non reconnu ou agenda trop volumineux. Les horaires précédents sont conservés.')}
   finally{spin(false)}
  }
  return <Sheet title="Apple et Google Agenda" blocked={loading} back={id?()=>show({type:'detail',id}):undefined}>
@@ -77,8 +78,8 @@ export function Diary({id}:{id?:string}){
   {(['apple','google'] as const).map(key=><div key={key} className="source-row">
    <label className="import-file">{key==='apple'?'Calendrier Apple':'Google Agenda'} · {sources[key].length} plages
    <input type="file" disabled={loading} onChange={e=>{const f=e.currentTarget.files?.[0];e.currentTarget.value='';if(f)void read(f,key)}}/></label>
-   {!!sources[key].length&&<button className="link" disabled={loading} onClick={()=>{replaceSource(key,[]);notify('Plages retirées.')}}>Retirer ces horaires</button>}
+   {!!sources[key].length&&<button className="link" disabled={loading} onClick={()=>{replaceSource(key,[]);notify({text:'Plages retirées.'})}}>Retirer ces horaires</button>}
   </div>)}
-  {loading&&<p role="status">Lecture en cours…</p>}{info&&<p className="info" role="status">{info}</p>}
+  {loading&&<p role="status">Lecture en cours…</p>}<Notice message={info}/>
  </Sheet>
 }

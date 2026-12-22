@@ -1,29 +1,30 @@
 'use client';
 import {useState} from 'react';
 import {FileUp,Smartphone} from 'lucide-react';
-import {Sheet,useWork} from './ui';
+import {Notice,Sheet,useWork,type Message} from './ui';
 import {previewMobileImport} from './importPlan';
 import {pretty} from './model';
 
 export function MobileExchange(){
  const {snapshot,save,show,busy}=useWork();
  const [plan,setPlan]=useState<ReturnType<typeof previewMobileImport>|null>(null);
- const [message,setMessage]=useState('');
+ const [message,setMessage]=useState<Message|null>(null);
+ const fail=(text:string)=>setMessage({text,error:true});
  const [progress,setProgress]=useState(0);
  const [running,setRunning]=useState(false);
  const [reading,setReading]=useState(false);
  const [finished,setFinished]=useState(false);
  const pending=plan?.items.filter(t=>!t.problem)??[];
  async function read(file:File){
-  setMessage('');setPlan(null);setProgress(0);setFinished(false);
-  if(file.size>32_000_000){setMessage('Le fichier dépasse 32 Mo.');return}
+  setMessage(null);setPlan(null);setProgress(0);setFinished(false);
+  if(file.size>32_000_000){fail('Le fichier dépasse 32 Mo.');return}
   setReading(true);
   try{
    const json:unknown=JSON.parse(await file.text());
    const current=await snapshot().catch(()=>null);
-   if(!current){setMessage('Connexion nécessaire pour comparer les versions. Aucune donnée importée.');return}
+   if(!current){fail('Connexion nécessaire pour comparer les versions. Aucune donnée importée.');return}
    setPlan(previewMobileImport(json,current.rows,current.day));
-  }catch{setMessage('Fichier incompatible. Choisis un fichier JSON complet de l’application iPhone. Aucune donnée importée.')}
+  }catch{fail('Fichier incompatible. Choisis un fichier JSON complet de l’application iPhone. Aucune donnée importée.')}
   finally{setReading(false)}
  }
  async function start(){
@@ -32,11 +33,11 @@ export function MobileExchange(){
   try{
    for(let i=progress;i<pending.length;i++){
     const saved=await save(pending[i].row);
-    if(!saved){setMessage('Import interrompu. Les fiches déjà enregistrées sont conservées. Actualise les données et vérifie le fichier.');setFinished(true);return}
+    if(!saved){fail('Import interrompu. Les fiches déjà enregistrées sont conservées. Actualise les données et vérifie le fichier.');setFinished(true);return}
     setProgress(i+1);
    }
    setFinished(true);
-   setMessage('Import terminé. Poursuis les modifications dans Manager. Pour conserver une copie, choisis « Sauvegarde chiffrée ».');
+   setMessage({text:'Import terminé. Poursuis les modifications dans Manager. Pour conserver une copie, choisis « Sauvegarde chiffrée ».'});
   }finally{setRunning(false)}
  }
  return <Sheet title="Importer depuis l’iPhone" wide blocked={running}>
@@ -51,7 +52,7 @@ export function MobileExchange(){
     <div className="import-preview">{plan.items.map(({row,title,problem})=><div key={row.id}><b>{problem?'Ignorée · '+problem:row.rev?'Mise à jour':'Ajout'}</b><small>{title}</small></div>)}</div>
     {pending.length>0&&<p role="status">{progress} / {pending.length} enregistrées</p>}
   </>}
-  {message&&<p role="status">{message}</p>}
+  <Notice message={message}/>
   {pending.length>0&&!finished&&<button className="btn primary full" disabled={running||busy} onClick={start}><FileUp/>{running?'Import en cours…':'Confirmer l’import'}</button>}
   {!running&&<button className="btn outline full" onClick={()=>show(null)}>{finished?'Fermer':'Annuler'}</button>}
  </Sheet>
