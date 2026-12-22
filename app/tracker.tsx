@@ -1,10 +1,11 @@
 'use client';
 import {useState,type FormEvent} from 'react';
-import {AlarmClock,CalendarPlus,Check,ChevronRight,Circle,Clock3,Download,FileText,Flag,ListChecks,MonitorSmartphone,Plus,RotateCcw,UserRound,Wallet} from 'lucide-react';
+import {AlarmClock,CalendarPlus,Check,ChevronRight,Circle,Clock3,Download,FileText,Flag,ListChecks,LockKeyhole,MonitorSmartphone,Plus,RotateCcw,UserRound,Wallet} from 'lucide-react';
 import {useWork,Empty,SearchBox,Sheet} from './ui';
 import {Submit} from './forms';
 import {deviceTypes,custody,newDevice,newPerson,newTask,newVisit,normalized,shift,shortDate,type Task,type Device} from './model';
 import {csv,download,endingWarranty,matchesDevice,needsService,openVisit,relative} from './activity';
+import {backupNotice} from './retention';
 
 export function Shortcuts(){
  const {go,show,rows,day}=useWork();
@@ -19,11 +20,12 @@ export function Shortcuts(){
  </div>
 }
 export function Focus(){
- const {day,rows,go}=useWork();
+ const {day,rows,go,show,marks}=useWork();
  const pending=rows.tasks.filter(t=>!t.completed&&t.date<=day);
+ const backup=backupNotice(marks,Object.values(rows).some(list=>list.length>0),day);
  const alerts=rows.devices.filter(d=>needsService(d,day)&&d.maintenance<=day);
  const missed=rows.visits.filter(v=>openVisit(v)&&v.date<day);
- const count=pending.length+alerts.length+missed.length;
+ const count=pending.length+alerts.length+missed.length+(backup?1:0);
  if(!count)return null;
  return <section className="card pad today-panel">
   <div className="section-title"><h2>À traiter <span className="count">{count}</span></h2>
@@ -31,6 +33,7 @@ export function Focus(){
   {pending.slice(0,3).map(t=><TaskLine key={t.id} item={t}/>)}
   {missed.length>0&&<button className="clientline" onClick={()=>go('tasks')}><span className="tile peach"><Clock3/></span><span className="grow">Interventions passées à clôturer</span><strong>{missed.length}</strong></button>}
   {alerts.length>0&&<button className="clientline" onClick={()=>go('tasks')}><span className="tile mint"><MonitorSmartphone/></span><span className="grow">Maintenances à prévoir</span><strong>{alerts.length}</strong></button>}
+  {backup&&<button className="clientline" onClick={()=>show({type:'backup'})}><span className="tile lightblue"><LockKeyhole/></span><span className="grow"><b>Sauvegarde à faire</b><small>{backup}</small></span><ChevronRight size={17}/></button>}
  </section>
 }
 

@@ -45,6 +45,8 @@
 /* Calendrier */
 .month-jump,.breakdown{justify-content:space-between;gap:12px}
 .cal-switch{margin:0 0 12px}
+.cal-switch button{min-height:44px}
+.month-jump b{font-size:.95rem}
 .month-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;padding:5px 0}
 .month-days small{font-weight:550;padding:4px 0}
 .month-days button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:12px;text-align:center;font-size:.95rem;min-height:45px;padding:6px 0 4px;line-height:1.25;font-weight:580;font-variant-numeric:tabular-nums}
@@ -92,9 +94,8 @@
  .sheet-head{gap:8px}
  .sheet-body .btn{white-space:normal;line-height:1.25;padding-block:10px;text-align:center}
 }
+@media(max-width:540px){.month-days{gap:2px;margin-inline:-10px}}
 @media(max-width:420px){
- .month-days{gap:2px}
- .month-days button{min-height:42px}
  .choices{gap:6px}
  .choices button{padding-inline:10px}
  .month-bars button{grid-template-columns:5rem minmax(0,1fr) auto;gap:6px}
@@ -126,7 +127,8 @@ dialog.privacy-gate::backdrop{background:var(--bg);backdrop-filter:none}
 .privacy-gate h2,.file-ready h3{margin-top:12px}
 .privacy-gate small,.file-ready small{margin-top:12px}
 .file-ready{text-align:center;padding-top:5px}
-.file-ready p{font-variant-numeric:tabular-nums;color:var(--muted)}
+.file-ready p{font-variant-numeric:tabular-nums}
+.file-ready p:not([role=alert]){color:var(--muted)}
 .restore-list{border-bottom:1px solid var(--stroke);padding-block:6px}
 .restore-list summary{cursor:pointer;min-height:44px;padding-block:12px;font-weight:600}
 .restore-list .import-preview{padding-inline:6px}

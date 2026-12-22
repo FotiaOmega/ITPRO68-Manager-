@@ -3,7 +3,8 @@ import {useState,useMemo,useEffect} from 'react';
 import {LockKeyhole,LogOut,FolderOpen,FileUp,ArrowDownLeft,ArrowUpRight,CalendarCheck2,CalendarDays,ChevronLeft,ChevronRight,ChevronDown,Plus,Clock3,Receipt,Check,CircleDollarSign,MapPin,Monitor,Wrench,Download,FileText,BookOpen,CalendarPlus,UsersRound,Wallet,ShieldCheck,RefreshCw,Printer,Search,SlidersHorizontal} from 'lucide-react';
 import {CalendarExport,Suggestions} from './Diary';
 import {MonthCalendar} from './operations';
-import {daysApart,download,movements} from './activity';
+import {chartPick,daysApart,download,movements} from './activity';
+import {backupNotice,markDay} from './retention';
 import {Billing} from './Billing';
 import {Devices,Focus,Shortcuts,TaskList} from './tracker';
 import {Avatar,Badge,Empty,SearchBox,useWork} from './ui';
@@ -56,12 +57,12 @@ function Home(){
 }
 function Revenue(){
  const {rows,day,go,show}=useWork();
- const [range,setRange]=useState(6),[focus,setFocus]=useState(-1);
+ const [range,setRange]=useState(6),[chosen,choose]=useState(''),[preview,setPreview]=useState('');
  const series=useMemo(()=>Array.from({length:range},(_,i)=>{
   const m=slide(day.slice(0,7),1+i-range);return {m,y:monthStats(rows,m).income}
  }),[rows,day,range]);
  const max=Math.max(...series.map(s=>s.y),1),min=Math.min(...series.map(s=>s.y))*0.74;
- const pick=focus<0?range-1:Math.min(focus,range-1);
+ const months=series.map(s=>s.m),pick=chartPick(months,preview,chosen),kept=chartPick(months,'',chosen);
  const coords=series.map(({y},i)=>({x:8+i*584/(range-1),y:99-86*(y-min)/Math.max(max-min,1)}));
  const curve=coords.map(({x,y},i)=>{
   if(i===0)return 'M'+x+' '+y;
@@ -72,7 +73,7 @@ function Revenue(){
  const growth=prior?Math.round((amount-prior)*100/prior):0;
  return <section className="revenue">
   <div className="revenue-head"><div className="revenue-label">Encaissements <span>·</span> {pretty(series[pick].m+'-01',{month:'long'})}</div>
-   <label className="period"><select aria-label="Période du graphique" value={range} onChange={e=>{setRange(Number(e.target.value));setFocus(-1)}}><option value="6">6 mois</option><option value="12">12 mois</option><option value="3">3 mois</option></select><ChevronDown size={16}/></label>
+   <label className="period"><select aria-label="Période du graphique" value={range} onChange={e=>setRange(Number(e.target.value))}><option value="6">6 mois</option><option value="12">12 mois</option><option value="3">3 mois</option></select><ChevronDown size={16}/></label>
   </div>
   <div className="revenue-value"><button onClick={()=>go('finance',{month:series[pick].m,tab:1})} aria-label={'Voir les finances · '+euros(amount)}>{euros(amount)}</button>
    {prior>0&&<span className={'gain '+(growth<0?'negative':'')} title="Écart par rapport au mois précédent">{growth>=0?<ArrowUpRight size={16}/>:<ArrowDownLeft size={16}/>} {growth>0?'+':''}{growth} %</span>}
@@ -80,14 +81,14 @@ function Revenue(){
   {!rows.people.length&&!rows.visits.length&&!rows.expenses.length?<div className="start-work">
     <p>Crée ta première fiche client pour préparer un devis ou planifier une intervention.</p>
     <button className="btn" onClick={()=>show({type:'person',row:newPerson()})}><Plus/>Ajouter un client</button>
-  </div>:<div className="graph" onPointerLeave={e=>{if(e.pointerType==='mouse')setFocus(-1)}}>
+  </div>:<div className="graph" onPointerLeave={()=>setPreview('')}>
    <svg viewBox="0 0 600 119" preserveAspectRatio="none" aria-hidden="true">
     <defs><linearGradient id="tint" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#46dcff" stopOpacity=".4"/><stop offset="1" stopColor="#40bcf4" stopOpacity=".015"/></linearGradient></defs>
     {[14,52,90].map(y=><path key={y} d={'M0 '+y+'H600'} stroke="#ffffff" opacity=".14" strokeDasharray="4 5"/>)}
     <path d={curve+' L592 119 L8 119 Z'} fill="url(#tint)"/>
     <path d={curve} strokeWidth="3" vectorEffect="non-scaling-stroke" stroke="#52e2fa" strokeLinecap="round" fill="none"/>
    </svg>
-   {coords.map((p,i)=><button type="button" className={'tick '+(i===pick?'selected':'')+(range===12&&!(i%2)?' skipped':'')} key={i} style={{left:p.x/6+'%',width:95/range+'%'}} aria-label={monthName(series[i].m)+' · '+euros(series[i].y)} onPointerEnter={e=>{if(e.pointerType==='mouse')setFocus(i)}} onFocus={()=>setFocus(i)} onClick={()=>setFocus(i===focus?-1:i)}>
+   {coords.map((p,i)=><button type="button" className={'tick '+(i===pick?'selected':'')+(range===12&&!(i%2)?' skipped':'')} key={i} style={{left:p.x/6+'%',width:95/range+'%'}} aria-label={monthName(months[i])+' · '+euros(series[i].y)} aria-pressed={i===kept} onPointerEnter={e=>{if(e.pointerType==='mouse')setPreview(months[i])}} onFocus={()=>setPreview(months[i])} onBlur={()=>setPreview('')} onClick={()=>choose(months[i])}>
     <i style={{top:p.y/119*100+'%'}}/><span>{miniMonth(series[i].m)}</span>
    </button>)}
   </div>}
@@ -112,9 +113,11 @@ function Calendar({monthly=false}:{monthly?:boolean}){
  const slots=rows.visits.filter(v=>v.state!=='devis'&&v.state!=='annule');
  const dates=week(date),visits=slots.filter(v=>v.date===date);
  return <>
-  {monthly?<MonthCalendar/>:<div className="cal-nav"><button aria-label="Semaine précédente" className="iconbtn" onClick={()=>selectDate(shift(date,-7))}><ChevronLeft/></button>
-   {dates.map(d=><button className={'day '+(d===date?'picked':'')+(d===day?' current':'')} key={d} aria-label={pretty(d)} aria-pressed={d===date} onClick={()=>selectDate(d)}><span>{cap(pretty(d,{weekday:'short'}).replace('.',''))}</span><b>{+d.slice(8)}</b>{slots.some(v=>v.date===d)&&<i/>}</button>)}
-   <button aria-label="Semaine suivante" className="iconbtn" onClick={()=>selectDate(shift(date,7))}><ChevronRight/></button></div>}
+  {monthly?<MonthCalendar/>:<><div className="month-jump"><button aria-label="Semaine précédente" className="iconbtn" onClick={()=>selectDate(shift(date,-7))}><ChevronLeft/></button>
+   <b>{shortDate(dates[0])} au {shortDate(dates[6])}</b>
+   <button aria-label="Semaine suivante" className="iconbtn" onClick={()=>selectDate(shift(date,7))}><ChevronRight/></button></div>
+   <div className="cal-nav">
+   {dates.map(d=><button className={'day '+(d===date?'picked':'')+(d===day?' current':'')} key={d} aria-label={pretty(d)} aria-pressed={d===date} onClick={()=>selectDate(d)}><span>{cap(pretty(d,{weekday:'short'}).replace('.',''))}</span><b>{+d.slice(8)}</b>{slots.some(v=>v.date===d)&&<i/>}</button>)}</div></>}
   {!monthly&&date!==day&&<div className="daybar">{cap(pretty(date,{weekday:'long',day:'numeric', month:'long'}))}<button className="link" onClick={()=>selectDate(day)}>Aujourd’hui</button></div>}
   {!monthly&&<div className="inline-reminders">{rows.tasks.filter(t=>!t.completed&&t.date===date).map(t=><button key={t.id} onClick={()=>show({type:'task',row:t})}><Clock3 size={16}/>{t.label}</button>)}</div>}
   {visits.map(v=><VisitLine key={v.id} v={v}/>)}
@@ -211,7 +214,8 @@ function Finance(){
  </section></div>
 }
 function Settings(){
- const {show,reload}=useWork();
+ const {show,reload,marks,rows,day}=useWork();
+ const backup=backupNotice(marks,Object.values(rows).some(list=>list.length>0),day);
  return <div className="board settings"><section className="card pad"><h2>Mon espace</h2>
  <p className="hint">Guillaume Kienlen · ITPRO68 · Bartenheim</p>
  <div className="info"><ShieldCheck/><span>Espace privé. Utilise le même compte ChatGPT sur ton téléphone et ton ordinateur.</span></div>
@@ -219,6 +223,7 @@ function Settings(){
  <a className="btn outline full" href="/signout-with-chatgpt?return_to=%2F" target="_top"><LogOut/>Se déconnecter</a>
  <div className="subsection"><h3>Sauvegardes</h3>
  <p className="hint">Le fichier chiffré .itpro68 inclut les fiches, les signatures et les documents de facturation. Les factures et avoirs archivés restent consultables sans réémission.</p>
+ {backup?<div className="warning" role="status">{backup}</div>:marks?.backupAt&&<p className="hint">Dernière sauvegarde : {markDay(marks.backupAt)}.</p>}
  <button className="btn primary full" onClick={()=>show({type:'backup'})}><LockKeyhole/>Sauvegarde chiffrée</button>
  <button className="btn outline full" onClick={()=>show({type:'restore'})}><FolderOpen/>Vérifier ou restaurer</button></div>
  <div className="subsection"><h3>Données de l’app iPhone</h3>

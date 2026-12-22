@@ -2,7 +2,8 @@ import {z} from 'zod';
 import {bookSchema,type Book} from './invoicing';
 import {recordSchema, type Entry, type Store} from './model';
 
-export type Snapshot={space:string;day:string;rows:Store;book?:Book};
+// « erased » vient du registre du serveur et ne va jamais dans le fichier.
+export type Snapshot={space:string;day:string;rows:Store;book?:Book;erased?:string[]};
 export const fileLimit=32_000_000;
 export const minPass=14;
 export class BackupError extends Error {}
@@ -55,11 +56,11 @@ async function derive(password:string,salt:Uint8Array<ArrayBuffer>,usage:'encryp
   }finally{bytes.fill(0)}
 }
 
-export async function sealBackup(snapshot:Snapshot,password:string) {
+export async function sealBackup({space,day,rows,book}:Snapshot,password:string) {
   const header=crypto.getRandomValues(new Uint8Array(headerSize));
   header.set(magic);
   const key=await derive(password,header.subarray(magic.length,magic.length+16),'encrypt');
-  const bytes=encoder.encode(JSON.stringify(checked(snapshot)));
+  const bytes=encoder.encode(JSON.stringify(checked({space,day,rows,book})));
   try{
     if(bytes.length+headerSize+16>fileLimit)throw new BackupError('La sauvegarde dépasse la limite de 32 Mo.');
     const data=await crypto.subtle.encrypt({
@@ -93,11 +94,14 @@ export function restorePlan(backup:Snapshot,current:Snapshot) {
   const incoming=entries(backup.rows);
   const existing=new Map(entries(current.rows).map(row=>[row.id,row]));
   const blocked=new Set<string>();
+  const erased=new Set(current.erased);
   const pending:Entry[]=[],conflicts:Entry[]=[];
-  let identical=0;
+  let identical=0,excluded=0;
   // Les clients passent avant les fiches liées. Les créations utilisent toujours
   // la révision zéro pour interdire tout remplacement, même après l'aperçu.
   for(const row of incoming){
+    // Un client supprimé volontairement ne revient pas, ni ses dossiers. Le serveur les refuserait aussi.
+    if(erased.has('clientId' in row?row.clientId:row.id)){excluded++;continue}
     const previous=existing.get(row.id);
     if(previous){
       const withoutRev=(r:Entry)=>JSON.stringify({...recordSchema.parse(r),rev:0});
@@ -110,5 +114,5 @@ export function restorePlan(backup:Snapshot,current:Snapshot) {
       conflicts.push(row);
     }else pending.push({...row,rev:0});
   }
-  return {day:backup.day,total:incoming.length,pending,conflicts,identical,archive:backup.book};
+  return {day:backup.day,total:incoming.length,pending,conflicts,identical,excluded,archive:backup.book};
 }

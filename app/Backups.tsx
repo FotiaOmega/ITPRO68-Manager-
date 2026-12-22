@@ -1,19 +1,22 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {Download,FileCheck2,LockKeyhole,ShieldCheck,Upload} from 'lucide-react';
-import {Sheet,useWork} from './ui';
+import {Notice,Sheet,useWork,type Message} from './ui';
 import {pretty,type Entry} from './model';
 import {BackupError,fileLimit,minPass,openBackup,restorePlan,sealBackup} from './backup';
+import {excludedText,markDay} from './retention';
 
 const downloadFailure='Impossible de préparer le fichier. Vérifie ta connexion et réessaie.';
 const field={type:'password',minLength:minPass,maxLength:256,spellCheck:false,autoCapitalize:'none'} as const;
 
 export function BackupExport(){
-  const {snapshot,show}=useWork();
+  const {snapshot,show,marks,recordBackup}=useWork();
   const first=useRef<HTMLInputElement>(null),second=useRef<HTMLInputElement>(null);
   const [running,mark]=useState(false);
   const [error,warn]=useState('');
-  const [file,setFile]=useState<{url:string;name:string}|null>(null);
+  // « purge » : date de la dernière suppression de client que les fichiers précédents ignorent encore.
+  const [file,setFile]=useState<{url:string;name:string;purge:string}|null>(null);
+  const [undated,setUndated]=useState(false);
   const active=useRef(false);
   useEffect(()=>{
     active.current=true;
@@ -31,7 +34,7 @@ export function BackupExport(){
       const data=await snapshot();
       const blob=new Blob([await sealBackup(data,pass)],{type:'application/octet-stream'});
       if(!active.current)return;
-      setFile({url:URL.createObjectURL(blob),name:'ITPRO68-'+data.day+'.itpro68'});
+      setFile({url:URL.createObjectURL(blob),name:'ITPRO68-'+data.day+'.itpro68',purge:marks&&marks.erasedAt>marks.backupAt?marks.erasedAt:''});
     }catch(e){warn(e instanceof BackupError?e.message:downloadFailure)}
     finally{mark(false)}
   }
@@ -39,7 +42,9 @@ export function BackupExport(){
     {file?<div className="file-ready">
       <FileCheck2 size={30}/><h3>Fichier prêt à enregistrer</h3>
       <p>{file.name}</p>
-      <a className="btn primary full" href={file.url} download={file.name}><Download/>Télécharger le fichier</a>
+      <a className="btn primary full" href={file.url} download={file.name} onClick={async()=>setUndated(!await recordBackup())}><Download/>Télécharger le fichier</a>
+      <Notice message={undated?{text:'La date de cette sauvegarde n’a pas été enregistrée. Le rappel restera affiché.',error:true}:null}/>
+      <small>{file.purge?'Détruis ensuite tous les fichiers précédents : ils contiennent encore les données d’un client supprimé le '+markDay(file.purge)+'.':'Garde tes deux derniers fichiers et détruis les plus anciens.'}</small>
       <small>Garde la phrase secrète séparément. Tu peux vérifier le fichier dans « Vérifier ou restaurer ».</small>
       <button className="btn outline full" onClick={()=>show(null)}>Fermer</button>
     </div>:<>
@@ -77,19 +82,20 @@ export function BackupRestore(){
   const pass=useRef<HTMLInputElement>(null),input=useRef<HTMLInputElement>(null);
   const [plan,preview]=useState<ReturnType<typeof restorePlan>|null>(null);
   const [running,mark]=useState(false),[finished,finish]=useState(false);
-  const [saved,count]=useState(0),[message,notify]=useState('');
+  const [saved,count]=useState(0),[message,notify]=useState<Message|null>(null);
+  const fail=(text:string)=>notify({text,error:true});
   async function inspect(){
     if(running)return;
     const file=input.current?.files?.[0];
-    if(!file||file.size>fileLimit){notify('Choisis un fichier .itpro68 de 32 Mo maximum.');return}
+    if(!file||file.size>fileLimit){fail('Choisis un fichier .itpro68 de 32 Mo maximum.');return}
     const password=pass.current!.value;
     pass.current!.value='';
-    mark(true);notify('');
+    mark(true);notify(null);
     try{
       const backup=await openBackup(new Uint8Array(await file.arrayBuffer()),password);
       const current=await snapshot();
       preview(restorePlan(backup,current));
-    }catch(e){notify(e instanceof BackupError?e.message:'Vérification impossible. Vérifie le fichier et ta connexion.')}
+    }catch(e){fail(e instanceof BackupError?e.message:'Vérification impossible. Vérifie le fichier et ta connexion.')}
     finally{mark(false)}
   }
   async function restore(){
@@ -100,9 +106,9 @@ export function BackupRestore(){
         if(!await save(row))throw Error();
         count(n=>n+1);
       }
-      notify('Restauration terminée. Les fiches existantes ont été conservées.');
+      notify({text:'Restauration terminée. Les fiches existantes ont été conservées.'});
     }catch{
-      notify('Restauration interrompue. Les ajouts confirmés sont conservés. Rouvre le fichier pour vérifier les fiches restantes.');
+      fail('Restauration interrompue. Les ajouts confirmés sont conservés. Rouvre le fichier pour vérifier les fiches restantes.');
     }finally{mark(false);finish(true)}
   }
   return <Sheet title="Vérifier ou restaurer" blocked={running}>
@@ -120,6 +126,7 @@ export function BackupRestore(){
       </details>}
       <Details rows={plan.pending} label="Fiches manquantes"/>
       <Details rows={plan.conflicts} label="Conflits ignorés"/>
+      {plan.excluded>0&&<p className="hint">{excludedText(plan.excluded)}</p>}
       {plan.conflicts.length>0&&<p className="hint">Les fiches différentes et les ajouts liés à un client en conflit sont ignorés.</p>}
       {!plan.pending.length?<p>Aucune fiche à ajouter.</p>:<>
         {!finished&&!running&&<p>Les fiches manquantes peuvent inclure des suppressions volontaires. Les fiches présentes restent inchangées.</p>}
@@ -127,7 +134,7 @@ export function BackupRestore(){
         {!finished&&<button className="btn primary full" disabled={running||busy} onClick={restore}><Upload/>{running?'Restauration…':'Restaurer ('+plan.pending.length+')'}</button>}
       </>}
     </>}
-    {message&&<p role="status">{message}</p>}
+    <Notice message={message}/>
     <button className="btn outline full" disabled={running} onClick={()=>show(null)}>{finished||!plan?.pending.length?'Fermer':'Annuler'}</button>
   </Sheet>
 }

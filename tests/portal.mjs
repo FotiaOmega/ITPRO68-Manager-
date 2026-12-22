@@ -91,8 +91,8 @@ test('Activation explicite, périmètre client, signature, mise à jour et révo
     assert.equal((await retry.json()).portal.pending,false);
     assert.equal((await (await cmd('status')).json()).portal.pending,false);
     assert.equal(sent.length,1);
-    assert.deepEqual(sent[0].visits.map(v=>v.label),['Assistance']);
-    assert.doesNotMatch(JSON.stringify(sent[0]),/Autre|secret|Privé|alice|signature|signer|phone/);
+    assert.deepEqual(sent[0].visits.map(v=>v.label),['Box Internet, Wi-Fi & Imprimante']);
+    assert.doesNotMatch(JSON.stringify(sent[0]),/Assistance|Autre|secret|Privé|alice|signature|signer|phone/);
     const change={row:{...p,rev:1,email:'changed@example.org'},remove:false};
     assert.equal((await request('a',change)).status,409);
     assert.equal((await request('a',{row:{...v,rev:1,state:'fini'},remove:false})).status,200);

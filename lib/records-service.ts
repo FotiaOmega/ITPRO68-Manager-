@@ -1,10 +1,11 @@
 import {z} from 'zod';
 import {recordSchema, today} from '../app/model';
-import {change} from '../db/queries';
+import {isMark,marksOf} from '../app/retention';
+import {change,markBackup} from '../db/queries';
 import {isBilling,bookOf} from '../app/invoicing';
 import {writeBill} from './bill-service';
 import {privacyHeaders} from './private-response';
-import {portalCommand,protectChange,publishClient,type Portal} from './client-portal';
+import {portalAlerts,portalCommand,protectChange,publishClient,type Portal} from './client-portal';
 
 const maxBytes = 48_000;
 const mutation = z.object({row:recordSchema,remove:z.boolean()}).strict();
@@ -76,7 +77,9 @@ export async function recordsRequest(
       if(new URL(request.url).searchParams.get('session')==='1') return reply({space});
       const {results}=await db.prepare('SELECT payload FROM records WHERE owner=?').bind(owner).all<{payload:string}>();
       const all=results.map(r=>JSON.parse(r.payload));
-      return reply({space,rows:all.filter(r=>!isBilling(r)),book:bookOf(all.filter(isBilling))});
+      // Sans réponse du suivi des accès, le champ est absent : l'écran garde les alertes déjà connues.
+      const alerts=portal?await portalAlerts(db,owner).catch(()=>undefined):undefined;
+      return reply({space,rows:all.filter(r=>!isBilling(r)&&!isMark(r)),book:bookOf(all.filter(isBilling)),alerts,marks:marksOf(all)});
     }
     if(request.method!=='POST') return error('Méthode refusée.',405);
     if(request.headers.get('x-itpro-request')!=='manager') return error('Requête refusée.',403);
@@ -94,6 +97,12 @@ export async function recordsRequest(
       const outcome=await writeBill(db,owner,data.value.billing);
       return 'item' in outcome?reply(outcome):error(outcome.message,outcome.status);
     }
+    const at=new Date().toISOString();
+    if(data.value && typeof data.value==='object' && 'backup' in data.value && data.value.backup===true && Object.keys(data.value).length===1){
+      const mark=markBackup(owner,at);
+      await db.prepare(mark.sql).bind(...mark.params).run();
+      return reply({at});
+    }
     const parsed=mutation.safeParse(data.value);
     if(!parsed.success) return error('Vérifie les champs du formulaire.',422);
     const {row,remove}=parsed.data;
@@ -101,7 +110,7 @@ export async function recordsRequest(
     if(!remove && row.kind==='visit' && row.paid && row.paid>today()) {
       return error('La date du règlement est dans le futur.',422);
     }
-    const mutationSql=change(owner,row,remove);
+    const mutationSql=change(owner,row,remove,at);
     const {sql,params}=portal&&(row.kind==='person'||row.kind==='visit')?
       protectChange(mutationSql.sql,mutationSql.params,owner,row,remove):mutationSql;
     const result=await db.prepare(sql).bind(...params).run();
@@ -113,7 +122,7 @@ export async function recordsRequest(
       const synced=await publishClient(db,owner,row.clientId,portal).catch(()=>false);
       if(!synced)return reply({row:{...row,rev:row.rev+1},portalPending:true});
     }
-    return reply({row:{...row,rev:row.rev+1}});
+    return reply({row:{...row,rev:row.rev+1},...(remove&&row.kind==='person'?{erasedAt:at}:{})});
   } catch {
     return error(request.method==='GET'?'La lecture des données a échoué.':'Enregistrement non confirmé. Actualise les données.',503);
   }

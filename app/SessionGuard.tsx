@@ -52,7 +52,7 @@ export function SessionGuard({space,expire}:{space:string;expire:()=>void}){
   },[space,expire]);
   return <dialog className="privacy-gate" ref={dialog} onCancel={e=>e.preventDefault()} aria-labelledby="privacy-title">
     <LockKeyhole size={28}/><h2 id="privacy-title">Espace privé</h2>
-    <p role="status">{failed?'La connexion est nécessaire pour vérifier ta session et retrouver ton écran.':'Vérification de ta session…'}</p>
+    <p role={failed?'alert':'status'}>{failed?'La connexion est nécessaire pour vérifier ta session et retrouver ton écran.':'Vérification de ta session…'}</p>
     {failed&&<><button className="btn primary full" onClick={()=>retry.current()}><RefreshCw/>Réessayer</button>
       <a className="btn outline full" href="/signin-with-chatgpt?return_to=%2F" target="_top">Se reconnecter</a>
       <small>Te reconnecter ferme les formulaires en cours.</small></>}

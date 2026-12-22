@@ -1,7 +1,7 @@
 'use client';
 import {useState} from 'react';
 import {AlarmClock,ChevronLeft,ChevronRight,Copy,Download,Mail,Share2} from 'lucide-react';
-import {Sheet,useWork} from './ui';
+import {Notice,Sheet,useWork,type Message} from './ui';
 import {cap,due,euros,newTask,pretty,shift,type Visit} from './model';
 import {download,duplicate,messageFor,monthGrid,movements,openVisit,reportYear,shiftMonth} from './activity';
 
@@ -23,26 +23,26 @@ export function DraftMessage({id}:{id:string}){
  const {rows,getPerson,show}=useWork();
  const v=rows.visits.find(i=>i.id===id);
  const template=v?messageFor(v):{body:'',subject:''};
- const [body,setBody]=useState(template.body),[subject,setSubject]=useState(template.subject),[info,setInfo]=useState('');
+ const [body,setBody]=useState(template.body),[subject,setSubject]=useState(template.subject),[info,setInfo]=useState<Message|null>(null);
  if(!v)return <Sheet title="Dossier indisponible">Vérifie la fiche avant de préparer un message.</Sheet>;
  const p=getPerson(v.clientId);
  async function copy(){
-  try{await navigator.clipboard.writeText(body);setInfo('Message copié.')}catch{setInfo('Sélectionne le texte pour le copier manuellement.')}
+  try{await navigator.clipboard.writeText(body);setInfo({text:'Message copié.'})}catch{setInfo({text:'Copie indisponible. Sélectionne le texte pour le copier.',error:true})}
  }
  async function share(){
   if(!navigator.share){await copy();return}
   try{await navigator.share({text:body})}
-  catch(e){if(!(e instanceof Error&&e.name==='AbortError'))setInfo('Partage indisponible. Utilise le bouton Copier.')}
+  catch(e){if(!(e instanceof Error&&e.name==='AbortError'))setInfo({text:'Partage indisponible. Utilise le bouton Copier.',error:true})}
  }
  const mail='mailto:'+encodeURIComponent(p?.email||'').replace('%40','@')+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);
  return <Sheet title="Préparer un message" back={()=>show({type:'detail',id})}>
   <div className="form" data-draft=""><strong>{p?.name}</strong>
   <label>Objet de l’e-mail<input value={subject} maxLength={120} onChange={e=>setSubject(e.target.value)}/></label>
-  <label>Message<textarea rows={9} value={body} maxLength={2000} onChange={e=>{setBody(e.target.value);setInfo('')}}/></label>
+  <label>Message<textarea rows={9} value={body} maxLength={2000} onChange={e=>{setBody(e.target.value);setInfo(null)}}/></label>
   {p?.email&&body.trim()&&<a href={mail} className="btn primary"><Mail/>Ouvrir l’e-mail</a>}
   <div className="tools split"><button className="btn outline" disabled={!body.trim()} onClick={copy}><Copy/>Copier</button>
    <button className="btn outline" disabled={!body.trim()} onClick={share}><Share2/>Partager</button></div>
-  {info&&<div className="info" role="status">{info}</div>}
+  <Notice message={info}/>
   <small>Vérifie le texte et le destinataire avant l’envoi. Aucun message ne part automatiquement.</small></div>
  </Sheet>
 }

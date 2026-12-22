@@ -1,5 +1,7 @@
 import {z} from 'zod';
 import {total,type Person,type Visit} from '../app/model';
+import type {PortalAlert} from '../app/alerts';
+import pricing from '../app/pricing.json';
 
 type DB=Pick<D1Database,'prepare'>;
 export type Portal={key?:string};
@@ -12,6 +14,12 @@ const utf8=new TextEncoder();
 const error=(message:string,status=409)=>({message,status});
 const failure='Connexion au site non confirmée. Réessaie depuis la fiche client.';
 const find=(db:DB,owner:string,id:string)=> db.prepare('SELECT * FROM portal_grants WHERE owner=? AND client=?').bind(owner,id).first<Grant>();
+
+// L'intitulé d'une visite est un texte libre, parfois confidentiel. Le site ne reçoit que le nom public de la prestation.
+function publicLabel(service:string){
+  const name=pricing.services.find(s=>s.id===service)?.name;
+  return name?.replace(/^(Pack|Option :|Je ne sais pas encore \/) /,'')??'Intervention informatique';
+}
 
 async function hash(email:string){
   const digest=await crypto.subtle.digest('SHA-256',utf8.encode(email.trim().toLowerCase()));
@@ -75,7 +83,7 @@ export async function publishClient(db:DB,owner:string,id:string,config:Portal){
     .bind(owner,id).all<{payload:string}>();
   const visits=results.map(row=>{
     const v:Visit=JSON.parse(row.payload);
-    return {label:v.label,date:v.date,time:v.time,state:v.state,remote:v.remote,amount:total(v),paid:!!v.paid};
+    return {label:publicLabel(v.service),date:v.date,time:v.time,state:v.state,remote:v.remote,amount:total(v),paid:!!v.paid};
   });
   if(!await send(config,{at,grant:g.grant_id,version:g.version,email:g.email_hash,visits}))return false;
   await db.prepare('UPDATE portal_grants SET published=?,updated=? WHERE owner=? AND client=? AND grant_id=? AND published<? AND closing=0')
@@ -113,6 +121,13 @@ export async function portalCommand(db:DB,owner:string,raw:unknown,config:Portal
   }
   const g=await find(db,owner,id);
   return {portal:g?{closing:!!g.closing,updated:g.updated,pending:g.version!==g.published||!g.updated}:null};
+}
+
+// Accès à vérifier : coupure ou mise à jour que le site n'a pas confirmée.
+export async function portalAlerts(db:DB,owner:string):Promise<PortalAlert[]>{
+  const {results}=await db.prepare('SELECT client,closing FROM portal_grants WHERE owner=? AND (closing=1 OR updated=0 OR version<>published)')
+    .bind(owner).all<{client:string,closing:number}>();
+  return results.map(g=>({id:g.client,closing:!!g.closing}));
 }
 
 // Un accès reste lié à la même adresse jusqu'à la confirmation de la coupure sur le site.
