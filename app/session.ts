@@ -1,3 +1,4 @@
+import type {PortalAlert} from './alerts';
 import {emptyBook,type Book} from './invoicing';
 import type {Entry} from './model';
 
@@ -12,10 +13,10 @@ export async function readSpace(expected:string,sessionOnly:boolean) {
     });
     if(r.status===401 || r.status===403) throw new SessionChanged();
     if(!r.ok) throw Error();
-    const data=await r.json() as {space:string,rows:Entry[],book?:Book};
+    const data=await r.json() as {space:string,rows:Entry[],book?:Book,alerts?:PortalAlert[]};
     if(typeof data.space!=='string' || !/^[0-9a-f]{64}$/.test(data.space)) throw Error();
     if(expected && data.space!==expected) throw new SessionChanged();
     if(!sessionOnly && !Array.isArray(data.rows)) throw Error();
-    return {space:data.space,rows:sessionOnly?[]:data.rows,book:sessionOnly?emptyBook():data.book??emptyBook()};
+    return {space:data.space,rows:sessionOnly?[]:data.rows,book:sessionOnly?emptyBook():data.book??emptyBook(),alerts:sessionOnly?undefined:data.alerts};
   } finally {clearTimeout(timer)}
 }

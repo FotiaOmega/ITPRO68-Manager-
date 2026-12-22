@@ -4,7 +4,7 @@ import {change} from '../db/queries';
 import {isBilling,bookOf} from '../app/invoicing';
 import {writeBill} from './bill-service';
 import {privacyHeaders} from './private-response';
-import {portalCommand,protectChange,publishClient,type Portal} from './client-portal';
+import {portalAlerts,portalCommand,protectChange,publishClient,type Portal} from './client-portal';
 
 const maxBytes = 48_000;
 const mutation = z.object({row:recordSchema,remove:z.boolean()}).strict();
@@ -76,7 +76,9 @@ export async function recordsRequest(
       if(new URL(request.url).searchParams.get('session')==='1') return reply({space});
       const {results}=await db.prepare('SELECT payload FROM records WHERE owner=?').bind(owner).all<{payload:string}>();
       const all=results.map(r=>JSON.parse(r.payload));
-      return reply({space,rows:all.filter(r=>!isBilling(r)),book:bookOf(all.filter(isBilling))});
+      // Sans réponse du suivi des accès, le champ est absent : l'écran garde les alertes déjà connues.
+      const alerts=portal?await portalAlerts(db,owner).catch(()=>undefined):undefined;
+      return reply({space,rows:all.filter(r=>!isBilling(r)),book:bookOf(all.filter(isBilling)),alerts});
     }
     if(request.method!=='POST') return error('Méthode refusée.',405);
     if(request.headers.get('x-itpro-request')!=='manager') return error('Requête refusée.',403);

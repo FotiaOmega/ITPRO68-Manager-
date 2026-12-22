@@ -2,6 +2,7 @@
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 'react';
 import {ReceiptText,ListChecks,MonitorSmartphone,X,Search,CalendarDays,UsersRound,Wallet,LayoutGrid,BookOpen,Settings2,FileText,Inbox,Check,Clock3,Receipt,FileCheck2,Play,CalendarCheck2,Ban} from 'lucide-react';
 import type {Entry,Visit,Expense,Person,Store,Task,Device} from './model';
+import type {PortalAlert} from './alerts';
 import type {Block,Sources} from './agenda';
 import type {Book,BillingCommand,BillingRow,Bill} from './invoicing';
 import {initials,statusLabel} from './model';
@@ -33,6 +34,7 @@ export type Work={
  busy:boolean; msg:(s:string)=>void;online:boolean;issue:string;
  getPerson:(id:string)=>Person|undefined; reload:()=>void;
  sources:Sources;replaceSource:(key:keyof Sources,items:Block[])=>void;
+ alerts:PortalAlert[];trackAccess:(id:string,state:{pending:boolean,closing:boolean}|null)=>void;
  book:Book;billAction:(command:BillingCommand)=>Promise<BillingRow|null>;
  snapshot:()=>Promise<{space:string,rows:Store,day:string,book:Book}>;
 };
@@ -55,6 +57,15 @@ export function Badge({v,finance=false}:{v:Visit,finance?:boolean}){
 export function Empty({title,children}:{title:string;children?:ReactNode}){
  return <div className="empty"><Inbox size={27} strokeWidth={1.6}/><strong>{title}</strong>{children}</div>
 }
+// Reste affiché tant que le site n’a pas confirmé, y compris au-dessus d’une fiche ouverte.
+export function PortalAlerts({inSheet=false}:{inSheet?:boolean}){
+ const {alerts=[],getPerson,show}=useWork();
+ const sorted=[...alerts].sort((a,b)=>Number(b.closing)-Number(a.closing)),shown=sorted.slice(0,3),more=sorted.length-shown.length;
+ return <div className="portal-alerts not-paper" role={inSheet?'status':'alert'}>{shown.map(({id,closing})=><div key={id} className="errorblock">
+  <span>Espace client de {getPerson(id)?.name??'ce client'} : {closing?'coupure non confirmée, l’accès peut rester ouvert.':'dernière mise à jour non confirmée par le site.'}</span>
+  {!inSheet&&<button className="link" onClick={()=>show({type:'contact',id})}>Ouvrir la fiche</button>}
+ </div>)}{more>0&&<p className="errorblock">Et {more} {more>1?'autres espaces clients':'autre espace client'} à vérifier.</p>}</div>
+}
 export function Sheet({title,children,back,wide=false,blocked=false}:{title:string;children:ReactNode;back?:()=>void;wide?:boolean;blocked?:boolean}){
  const {show,busy,issue}=useWork();const ref=useRef<HTMLDialogElement>(null);
  const changed=useRef(false);
@@ -74,6 +85,7 @@ export function Sheet({title,children,back,wide=false,blocked=false}:{title:stri
     <strong>Quitter sans garder tes modifications ?</strong>
     <div className="tools split"><button className="btn outline" onClick={()=>setLeaving(null)}>Continuer</button><button className="btn delete" onClick={()=>leave(leaving,true)}>Abandonner</button></div>
    </div>}</div>
+  <PortalAlerts inSheet/>
   <div className="sheet-body" onInputCapture={()=>setLeaving(null)}>{children}</div>{issue&&<div className="errorblock" role="alert">{issue}</div>}{busy&&<div className="saving" role="status">Enregistrement…</div>}</section>
  </dialog>
 }

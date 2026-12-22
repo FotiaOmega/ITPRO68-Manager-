@@ -2,7 +2,8 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {RefreshCw,Search,CloudCheck,CloudOff,Plus,Menu,LockKeyhole} from 'lucide-react';
 import {arrange,recordSchema,today,type Entry} from './model';
-import {Brand,Workspace,menu,type Page,type Panel} from './ui';
+import {Brand,PortalAlerts,Workspace,menu,type Page,type Panel} from './ui';
+import {afterAccess,afterSave,type PortalAlert} from './alerts';
 import {Screens} from './screens';
 import {Dialogs} from './dialogs';
 import {readSpace,SessionChanged} from './session';
@@ -16,6 +17,7 @@ export default function App(){
  const [sources,setSources]=useState(emptySources);
  const [book,setBook]=useState(emptyBook);
  const [live,setLive]=useState<Entry[]>([]);
+ const [alerts,setAlerts]=useState<PortalAlert[]>([]);
  const [access,setAccess]=useState<'guest'|'unavailable'|'ready'>('unavailable');
  const [online,setOnline]=useState(true);
  const [busy,setBusy]=useState(false),[panel,setPanel]=useState<Panel|null>(null);
@@ -33,7 +35,7 @@ export default function App(){
   space.current='';
   editing.current=false;
   setAccess('guest');
-  setLive([]);setSources(emptySources());setBook(emptyBook());setPanel(null);setIssue('');setNotice('');
+  setLive([]);setAlerts([]);setSources(emptySources());setBook(emptyBook());setPanel(null);setIssue('');setNotice('');
   setLoading(false);setOnline(false);setPage('home');setFinanceView(undefined);
  },[]);
  async function snapshot(){
@@ -43,7 +45,7 @@ export default function App(){
   try{
    const data=await readSpace(expected,false);
    if(space.current!==expected||requestId!==sequence.current||writing.current)throw Error();
-   setLive(data.rows);setBook(data.book);setOnline(true);
+   setLive(data.rows);setBook(data.book);if(data.alerts)setAlerts(data.alerts);setOnline(true);
    return {space:expected,rows:arrange(data.rows),day:today(),book:data.book};
   }catch(e){if(e instanceof SessionChanged && space.current===expected)requireLogin();throw e}
  }
@@ -56,7 +58,7 @@ export default function App(){
    const data=await readSpace(expected,false);
    if(n!==sequence.current)return;
    space.current=data.space;
-   setAccess('ready');setOnline(true);setLive(data.rows);setBook(data.book);
+   setAccess('ready');setOnline(true);setLive(data.rows);setBook(data.book);if(data.alerts)setAlerts(data.alerts);
    if(explicit)msg('Données actualisées');
   }catch(e){if(n===sequence.current){
    if(e instanceof SessionChanged)requireLogin();
@@ -123,7 +125,7 @@ export default function App(){
     if(space.current!==expected)return null;
     if(!r.ok){setIssue(data.message||'La modification a échoué.');return null}
     if(data.row?.id!==row.id||data.row.kind!==row.kind||data.row.rev!==row.rev+1)throw Error();
-    setLive(prev=>update(prev,data.row));setOnline(true);msg(data.portalPending?'Enregistré. Relance la synchronisation depuis la fiche client.':remove?'Fiche supprimée':'Enregistré dans ton espace');return data.row;
+    setLive(prev=>update(prev,data.row));setAlerts(old=>afterSave(old,row,remove,!!data.portalPending));setOnline(true);msg(data.portalPending?'Enregistré. Relance la synchronisation depuis la fiche client.':remove?'Fiche supprimée':'Enregistré dans ton espace');return data.row;
   }catch{if(space.current!==expected)return null;setOnline(false);setIssue('Enregistrement non confirmé. Vérifie ta connexion et actualise les données avant de recommencer.');return null}
   finally{clearTimeout(timer);writing.current=false;setBusy(false)}
  }
@@ -143,7 +145,7 @@ export default function App(){
    </section>
  </main>;
  const onHome=page==='home';
- return <Workspace.Provider value={{space:activeSpace,rows,day,date,selectDate,page,go,financeView,show,save,busy,msg,online,issue,getPerson,snapshot,book,billAction,sources,replaceSource:(key,items)=>setSources(old=>({...old,[key]:items})),reload:()=>load(true)}}>
+ return <Workspace.Provider value={{space:activeSpace,rows,day,date,selectDate,page,go,financeView,show,save,busy,msg,online,issue,getPerson,snapshot,book,billAction,alerts,trackAccess:(id,state)=>setAlerts(old=>afterAccess(old,id,state)),sources,replaceSource:(key,items)=>setSources(old=>({...old,[key]:items})),reload:()=>load(true)}}>
  <div className="shell">
   <aside className="side">
    <button onClick={()=>go('home')} className="wordmark"><Brand/></button>
@@ -170,6 +172,7 @@ export default function App(){
      </div>
     </div>
     {!online&&<button className="errorblock" onClick={()=>load(true)}>Connexion interrompue. Appuie ici pour actualiser.</button>}
+    <PortalAlerts/>
     <Screens key={page}/>
 
   </div></main>

@@ -9,16 +9,19 @@ type Action='status'|'enable'|'refresh'|'disable';
 const portal='https://espace.itpro68.com/connexion';
 
 export function ClientAccess({person}:{person:Person}){
-  const {space,busy}=useWork();
+  const {space,busy,trackAccess}=useWork();
   const [access,setAccess]=useState<State|undefined>();
   const [waiting,setWaiting]=useState(false);
   const [syncFailed,setSyncFailed]=useState(false);
   const [message,setMessage]=useState('');
   const [confirm,setConfirm]=useState(false);
   const {id,rev,email}=person;
+  // La fiche et l’alerte de la page suivent le même état.
+  function settle(state:State){setAccess(state);trackAccess(id,state)}
   function revokeUnconfirmed(){
     // Même si la réponse de Manager se perd, laisser la relance disponible.
     setAccess(current=>current?{...current,closing:true}:current);
+    trackAccess(id,{pending:true,closing:true});
     setMessage('Révocation non confirmée. Vérifie la connexion et relance la révocation.');
   }
   async function request(action:Action,signal?:AbortSignal){
@@ -39,7 +42,8 @@ export function ClientAccess({person}:{person:Person}){
         // L'activation peut déjà être enregistrée. Relire l'état avant de proposer une relance.
         const current=await request('status');
         const state=current.response.ok?current.result.portal:undefined;
-        setAccess(state);
+        if(state!==undefined)settle(state);
+        else {setAccess(undefined);trackAccess(id,{pending:true,closing:false})}
         setSyncFailed(true);
         setMessage(state?.pending?'La dernière publication a échoué. Relance la synchronisation.':result.message||'Connexion non confirmée.');
         return;
@@ -49,12 +53,15 @@ export function ClientAccess({person}:{person:Person}){
         setMessage((action==='disable'?'Révocation non confirmée. ':'')+(result.message||'Rouvre la fiche pour vérifier son accès.'));
         return;
       }
-      setAccess(result.portal);
+      settle(result.portal??null);
       if(action==='disable')setMessage(result.portal===null?'Accès désactivé et sessions fermées.':'L’accès a changé. Vérifie son état avant de continuer.');
       else if(action!=='status'&&result.portal&&!result.portal.pending&&!result.portal.closing)setMessage('Espace synchronisé. Le client peut demander son code.');
     }catch{
       if(action==='disable'){revokeUnconfirmed();return}
-      if(!signal?.aborted){setAccess(undefined);setMessage('État non confirmé. Vérifie la connexion et réessaie.')}
+      if(!signal?.aborted){
+        if(action!=='status')trackAccess(id,{pending:true,closing:false});
+        setAccess(undefined);setMessage('État non confirmé. Vérifie la connexion et réessaie.');
+      }
     }finally{if(!signal?.aborted){setWaiting(false);setConfirm(false)}}
   }
   useEffect(()=>{
@@ -76,7 +83,7 @@ export function ClientAccess({person}:{person:Person}){
         access.pending?(access.updated?'Les dernières modifications ne sont pas confirmées sur le site.':'L’activation sur le site reste à confirmer.'):
         <>Connexion par code envoyé à <strong>{email}</strong>. {expires&&<>Accès jusqu’au {expires.toLocaleDateString('fr-FR')}. </>}
         Les modifications des interventions sont synchronisées automatiquement.</>}</p>:
-        <p>Le client pourra consulter ses rendez-vous, devis, montants et règlements sur le site. Les notes et signatures restent privées.</p>}
+        <p>Le client pourra consulter ses rendez-vous, devis, montants et règlements sur le site. Les notes, les signatures et l’intitulé que tu saisis restent privés : le site affiche seulement le type de prestation.</p>}
     {confirm&&<p>Confirme que <strong>{email}</strong> appartient à ce client. Un code sera envoyé uniquement à sa demande. Accès de 90 jours, renouvelé à chaque synchronisation.</p>}
     <div className="tools">
       {access===undefined?<button disabled={disabled} className="btn outline compact" onClick={()=>perform('status')}><RefreshCw/>{waiting?'Vérification…':'Vérifier l’accès'}</button>:
