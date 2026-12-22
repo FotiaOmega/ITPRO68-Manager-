@@ -127,7 +127,8 @@ dialog.privacy-gate::backdrop{background:var(--bg);backdrop-filter:none}
 .privacy-gate h2,.file-ready h3{margin-top:12px}
 .privacy-gate small,.file-ready small{margin-top:12px}
 .file-ready{text-align:center;padding-top:5px}
-.file-ready p{font-variant-numeric:tabular-nums;color:var(--muted)}
+.file-ready p{font-variant-numeric:tabular-nums}
+.file-ready p:not([role=alert]){color:var(--muted)}
 .restore-list{border-bottom:1px solid var(--stroke);padding-block:6px}
 .restore-list summary{cursor:pointer;min-height:44px;padding-block:12px;font-weight:600}
 .restore-list .import-preview{padding-inline:6px}

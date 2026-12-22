@@ -117,7 +117,7 @@ test('La date de sauvegarde est enregistrée par le serveur, sans apparaître da
 });
 
 test('Le rappel de sauvegarde suit l’ancienneté et les suppressions',async()=>{
-  const {backupNotice,backupDays}=await import('../app/retention.ts');
+  const {backupNotice,backupDays,excludedText}=await import('../app/retention.ts');
   const at=d=>d+'T09:00:00.000Z',marks={erased:[],erasedAt:'',backupAt:''};
   assert.equal(backupDays,7);
   assert.equal(backupNotice(null,true,day),'');
@@ -130,6 +130,8 @@ test('Le rappel de sauvegarde suit l’ancienneté et les suppressions',async()=
   assert.match(backupNotice({...erased,backupAt:at('2026-12-21')},true,day),/client a été supprimé/);
   assert.match(backupNotice({...erased,backupAt:''},false,day),/client a été supprimé/);
   assert.equal(backupNotice({...erased,backupAt:'2026-12-22T09:00:01.000Z'},true,day),'');
+  assert.match(excludedText(1),/^1 fiche .* est écartée et ne sera pas recréée\.$/);
+  assert.match(excludedText(2),/^2 fiches .* sont écartées et ne seront pas recréées\.$/);
 });
 
 test('L’accueil et les réglages affichent le rappel, la suppression prévient',()=>{

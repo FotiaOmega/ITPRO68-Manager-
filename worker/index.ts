@@ -1,4 +1,4 @@
-import { protectPage } from "../lib/private-response";
+import { respond } from "../lib/private-response";
 import handler from "vinext/server/fetch-handler";
 import { runWithConnectorBinding } from "../lib/connector-context";
 import type { ConnectorBinding } from "../lib/connector-contract.mjs";
@@ -24,8 +24,7 @@ const worker = {
         },
       };
     }
-    const response = await runWithConnectorBinding(binding, () => handler.fetch(request, env, ctx));
-    return protectPage(response);
+    return respond(request, async () => runWithConnectorBinding(binding, () => handler.fetch(request, env, ctx)));
   },
 };
 

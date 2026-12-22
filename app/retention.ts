@@ -27,3 +27,7 @@ export function backupNotice(marks:Marks|null|undefined,filled:boolean,day:strin
   const age=daysApart(day,today(new Date(marks.backupAt)));
   return age>=backupDays?'Dernière sauvegarde il y a '+age+' jours.':'';
 }
+
+export const excludedText=(count:number)=>count>1
+  ?count+' fiches de clients supprimés sont écartées et ne seront pas recréées.'
+  :'1 fiche d’un client supprimé est écartée et ne sera pas recréée.';

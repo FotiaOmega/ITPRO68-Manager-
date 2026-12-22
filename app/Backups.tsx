@@ -4,7 +4,7 @@ import {Download,FileCheck2,LockKeyhole,ShieldCheck,Upload} from 'lucide-react';
 import {Notice,Sheet,useWork,type Message} from './ui';
 import {pretty,type Entry} from './model';
 import {BackupError,fileLimit,minPass,openBackup,restorePlan,sealBackup} from './backup';
-import {markDay} from './retention';
+import {excludedText,markDay} from './retention';
 
 const downloadFailure='Impossible de préparer le fichier. Vérifie ta connexion et réessaie.';
 const field={type:'password',minLength:minPass,maxLength:256,spellCheck:false,autoCapitalize:'none'} as const;
@@ -126,7 +126,7 @@ export function BackupRestore(){
       </details>}
       <Details rows={plan.pending} label="Fiches manquantes"/>
       <Details rows={plan.conflicts} label="Conflits ignorés"/>
-      {plan.excluded>0&&<p className="hint">{plan.excluded>1?plan.excluded+' fiches écartées : elles appartiennent':'1 fiche écartée : elle appartient'} à des clients supprimés et ne seront pas recréées.</p>}
+      {plan.excluded>0&&<p className="hint">{excludedText(plan.excluded)}</p>}
       {plan.conflicts.length>0&&<p className="hint">Les fiches différentes et les ajouts liés à un client en conflit sont ignorés.</p>}
       {!plan.pending.length?<p>Aucune fiche à ajouter.</p>:<>
         {!finished&&!running&&<p>Les fiches manquantes peuvent inclure des suppressions volontaires. Les fiches présentes restent inchangées.</p>}
